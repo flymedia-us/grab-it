@@ -1,0 +1,15 @@
+name: Grab It macOS fixtures
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  local-fixtures:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install relevant fixture engines
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: brew install yt-dlp ffmpeg gallery-dl deno
+      - name: Core tests (generated local media, loopback HTTP; no live sites)
+        run: scripts/test.sh
+      - name: Universal app build (no release signing in CI)
+        run: scripts/build.sh Release

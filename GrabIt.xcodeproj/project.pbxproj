@@ -1,0 +1,382 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0ADA8555DF7C8F1C5C73B348 /* CollectionPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5F9330CCB5B1273D87DA1E /* CollectionPickerView.swift */; };
+		261A8CD64933BE083E2E260E /* DownloaderCore in Frameworks */ = {isa = PBXBuildFile; productRef = 033A4108EC1FEF8FA6CFB3CB /* DownloaderCore */; };
+		391560092C9CA13363251E48 /* GrabItApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B9DAF0A3D1C6BFCA872553A /* GrabItApp.swift */; };
+		538FB1738317BF8B66DE6CF4 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 446DC62B05A9FCA7294917E3 /* SettingsView.swift */; };
+		5A48F349274D432A64C509C4 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAF2C166F02B195C3071A7C4 /* AppModel.swift */; };
+		7FBCB1EC2AB576606CAA12B9 /* QueueView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 205113FA7CE9E295ED8E2BED /* QueueView.swift */; };
+		936E8EF19CB5FA630335E68B /* MainWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BCED6B0D87E5E1BE737919B /* MainWindow.swift */; };
+		BEDFB58246FC61483FDC94A0 /* IntakeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1218E4CC972B9B9E5EB0B363 /* IntakeView.swift */; };
+		E767F3070F6C3F9B95146974 /* MediaPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D32086EA2FC12BB082BDAAD /* MediaPreviewView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		1218E4CC972B9B9E5EB0B363 /* IntakeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntakeView.swift; sourceTree = "<group>"; };
+		205113FA7CE9E295ED8E2BED /* QueueView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueView.swift; sourceTree = "<group>"; };
+		2D32086EA2FC12BB082BDAAD /* MediaPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaPreviewView.swift; sourceTree = "<group>"; };
+		446DC62B05A9FCA7294917E3 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		4D5F9330CCB5B1273D87DA1E /* CollectionPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionPickerView.swift; sourceTree = "<group>"; };
+		7BCED6B0D87E5E1BE737919B /* MainWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindow.swift; sourceTree = "<group>"; };
+		84973634B2329612F4A20711 /* Grab It.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Grab It.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		8B9DAF0A3D1C6BFCA872553A /* GrabItApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrabItApp.swift; sourceTree = "<group>"; };
+		E940133CEF1D2D56F2E56E42 /* DownloaderCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DownloaderCore; path = Packages/DownloaderCore; sourceTree = SOURCE_ROOT; };
+		FAF2C166F02B195C3071A7C4 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		E900C95E1859F4ED206E3F77 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				261A8CD64933BE083E2E260E /* DownloaderCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		16B21026FADDFEAE8249D08F /* App */ = {
+			isa = PBXGroup;
+			children = (
+				FAF2C166F02B195C3071A7C4 /* AppModel.swift */,
+				8B9DAF0A3D1C6BFCA872553A /* GrabItApp.swift */,
+				436DFDCC6E02C3495C115737 /* Views */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		2337DB2AF8C75531AB303C04 = {
+			isa = PBXGroup;
+			children = (
+				16B21026FADDFEAE8249D08F /* App */,
+				ED397B526CA0979C5D9CB080 /* Packages */,
+				67E74A0481886A2955330BB6 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		436DFDCC6E02C3495C115737 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				4D5F9330CCB5B1273D87DA1E /* CollectionPickerView.swift */,
+				1218E4CC972B9B9E5EB0B363 /* IntakeView.swift */,
+				7BCED6B0D87E5E1BE737919B /* MainWindow.swift */,
+				2D32086EA2FC12BB082BDAAD /* MediaPreviewView.swift */,
+				205113FA7CE9E295ED8E2BED /* QueueView.swift */,
+				446DC62B05A9FCA7294917E3 /* SettingsView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		67E74A0481886A2955330BB6 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				84973634B2329612F4A20711 /* Grab It.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		ED397B526CA0979C5D9CB080 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				E940133CEF1D2D56F2E56E42 /* DownloaderCore */,
+			);
+			path = Packages;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		756D9FA1E4B8958C511C2554 /* GrabIt */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5AFC86170EB475AAEAE600B1 /* Build configuration list for PBXNativeTarget "GrabIt" */;
+			buildPhases = (
+				9F5F36A6CF56002CE8BE3A57 /* Sources */,
+				E900C95E1859F4ED206E3F77 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = GrabIt;
+			packageProductDependencies = (
+				033A4108EC1FEF8FA6CFB3CB /* DownloaderCore */,
+			);
+			productName = GrabIt;
+			productReference = 84973634B2329612F4A20711 /* Grab It.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		0983658A522C6D8294CC3C6D /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					756D9FA1E4B8958C511C2554 = {
+						DevelopmentTeam = BJZSH247Q9;
+					};
+				};
+			};
+			buildConfigurationList = 24DA6074D8D626A6C9148DA8 /* Build configuration list for PBXProject "GrabIt" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 2337DB2AF8C75531AB303C04;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				C1B37DF370AD8BBE2C03668A /* XCLocalSwiftPackageReference "Packages/DownloaderCore" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 67E74A0481886A2955330BB6 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				756D9FA1E4B8958C511C2554 /* GrabIt */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		9F5F36A6CF56002CE8BE3A57 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5A48F349274D432A64C509C4 /* AppModel.swift in Sources */,
+				0ADA8555DF7C8F1C5C73B348 /* CollectionPickerView.swift in Sources */,
+				391560092C9CA13363251E48 /* GrabItApp.swift in Sources */,
+				BEDFB58246FC61483FDC94A0 /* IntakeView.swift in Sources */,
+				936E8EF19CB5FA630335E68B /* MainWindow.swift in Sources */,
+				E767F3070F6C3F9B95146974 /* MediaPreviewView.swift in Sources */,
+				7FBCB1EC2AB576606CAA12B9 /* QueueView.swift in Sources */,
+				538FB1738317BF8B66DE6CF4 /* SettingsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		12E0C38EB6BC2368A6C5CBD8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Grab It";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_NAME = "Grab It";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DIRECT_EDITION";
+			};
+			name = Release;
+		};
+		34D16C8A6C2605E64CCD1C81 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = "arm64 x86_64";
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = BJZSH247Q9;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = us.flymedia.GrabIt;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		703A6399414531D9AAB3B917 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Grab It";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_NAME = "Grab It";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DIRECT_EDITION";
+			};
+			name = Debug;
+		};
+		7E7316F677758E569CCE73FF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = "arm64 x86_64";
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = BJZSH247Q9;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = us.flymedia.GrabIt;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		24DA6074D8D626A6C9148DA8 /* Build configuration list for PBXProject "GrabIt" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7E7316F677758E569CCE73FF /* Debug */,
+				34D16C8A6C2605E64CCD1C81 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		5AFC86170EB475AAEAE600B1 /* Build configuration list for PBXNativeTarget "GrabIt" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				703A6399414531D9AAB3B917 /* Debug */,
+				12E0C38EB6BC2368A6C5CBD8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		C1B37DF370AD8BBE2C03668A /* XCLocalSwiftPackageReference "Packages/DownloaderCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/DownloaderCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		033A4108EC1FEF8FA6CFB3CB /* DownloaderCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = DownloaderCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 0983658A522C6D8294CC3C6D /* Project object */;
+}

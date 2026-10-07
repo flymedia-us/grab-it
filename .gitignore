@@ -1,0 +1,26 @@
+.build/
+build/
+.DS_Store
+.swiftpm/
+**/xcuserdata/
+*.xcuserstate
+.env
+.env.*
+!.env.example
+cookies*.txt
+REAL_LINK_SAMPLES.txt
+
+# Local credentials, signing material and private test evidence.
+.aws/
+.ssh/
+.secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+*.mobileprovision
+*.provisionprofile
+*.keychain
+*.keychain-db
+*.log
+private-evidence/

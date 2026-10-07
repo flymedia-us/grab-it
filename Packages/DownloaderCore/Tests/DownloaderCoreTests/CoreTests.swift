@@ -1,0 +1,194 @@
+import Foundation
+import Testing
+import Darwin
+@testable import DownloaderCore
+
+func fixture(_ name: String, _ ext: String) -> URL { Bundle.module.url(forResource: name, withExtension: ext, subdirectory: "Fixtures")! }
+func tempDirectory() throws -> URL { let u = FileManager.default.temporaryDirectory.appendingPathComponent("md-tests-\(UUID())"); try FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u }
+func prefs(_ cap: Int? = nil, mode: OutputMode = .video) -> OutputPreferences { .init(mode: mode, resolutionCap: cap, destination: URL(fileURLWithPath: "/tmp")) }
+private final class Capture: @unchecked Sendable {
+    let lock = NSLock(); var data = Data(); var values: [Double?] = []
+    func add(_ d: Data) { lock.withLock { data.append(d) } }
+    func value(_ d: Double?) { lock.withLock { values.append(d) } }
+    var text: String { lock.withLock { String(decoding: data, as: UTF8.self) } }
+}
+@Suite struct CoreTests {
+    @Test func sourcePolicy() throws {
+        let c = try YtDlpAdapter.normalize(Data(contentsOf: fixture("youtube", "json")), source: URL(string: "https://example.invalid/video")!)
+        let item = c.items[0]
+        #expect(try SourcePlanner.choose(item, preferences: prefs()).selector == "401+251")
+        #expect(try SourcePlanner.choose(item, preferences: prefs(1080)).selector == "137+251")
+        #expect(try SourcePlanner.choose(item, preferences: prefs(mode: .audio)).selector == "251")
+        let portrait = MediaItem(id: "portrait", index: 1, kind: .video, title: "Short", sourceURL: c.sourceURL, variants: [.init(id: "p", width: 1080, height: 1920, videoCodec: "vp9", audioCodec: "none")], hasAudio: false)
+        let choice = try SourcePlanner.choose(portrait, preferences: prefs(720))
+        #expect(choice.expectedResolution == 1080); #expect(choice.needsDownscale); #expect(!choice.hasAudio)
+        #expect(throws: AppFailure.self) { try SourcePlanner.choose(portrait, preferences: prefs(mode: .audio)) }
+    }
+    @Test func instagramOrderAndCompleteness() throws {
+        let data = try Data(contentsOf: fixture("instagram-mixed", "json"))
+        let c = try GalleryDlAdapter.normalize(data, source: URL(string: "https://instagram.com/p/fixture/")!)
+        #expect(c.items.map(\.kind) == [.image, .video, .image]); #expect(c.items.map(\.index) == [1,2,3]); #expect(c.completenessVerified)
+        let broken = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\"count\":3", with: "\"count\":4")
+        #expect(try !GalleryDlAdapter.normalize(Data(broken.utf8), source: c.sourceURL).completenessVerified)
+        let photoOnly = "[[2,\"\",{\"count\":1}],[3,\"https://example.invalid/p.jpg\",{\"post_id\":\"p\",\"num\":1,\"count\":1,\"extension\":\"jpg\"}]]"
+        #expect(try GalleryDlAdapter.normalize(Data(photoOnly.utf8), source: c.sourceURL).items.first?.kind == .image)
+    }
+    @Test func URLAndWorkspaceSafety() throws {
+        #expect(throws: AppFailure.self) { try SourceURL.validated("file:///tmp/example.mp4") }
+        #expect(throws: AppFailure.self) { try SourceURL.validated("https://youtube.com/playlist?list=test") }
+        #expect(throws: AppFailure.self) { try SourceURL.validated("https://instagram.com/person/") }
+        #expect(Workspace.safeName("../../雪\n/title") == "_.._雪__title")
+        let root = try tempDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+        let link = root.appendingPathComponent("escape")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: URL(fileURLWithPath: "/etc/hosts"))
+        #expect(throws: AppFailure.self) { try Workspace.contained(link, in: root) }
+    }
+    @Test func deterministicFinderDiscovery() async throws {
+        let runner = ProcessRunner()
+        let s = await ToolchainResolver(runner: runner).resolve(.init(inheritedDirectories: []))
+        // Optional integration expectation on provisioned machines; structural ordering is unconditional.
+        #expect(ToolchainResolver.candidates(.ffmpeg, .init(architecture: "arm64"))[0].path == "/opt/homebrew/bin/ffmpeg")
+        #expect(ToolchainResolver.candidates(.ffmpeg, .init(architecture: "x86_64"))[0].path == "/usr/local/bin/ffmpeg")
+        #expect(ToolchainResolver.candidates(.ffmpeg, .init(overrides: [.ffmpeg: URL(fileURLWithPath: "/custom/ffmpeg")], brewPrefix: URL(fileURLWithPath: "/custombrew")))[0].path == "/custom/ffmpeg")
+        if FileManager.default.isExecutableFile(atPath: "/opt/homebrew/bin/ffmpeg") { #expect(s.tools[.ffmpeg]?.path.path == "/opt/homebrew/bin/ffmpeg"); #expect(s.tools[.ffprobe] != nil); #expect(s.tools[.ffmpeg]?.homebrewOwned == true) }
+        let empty = ToolchainSnapshot(); #expect(!empty.ejsVerified); #expect(empty.missingFormulae.contains("ffmpeg")); #expect(!empty.missingFormulae.contains("ffprobe"))
+    }
+    @Test func processPipesAndErrors() async throws {
+        let runner = ProcessRunner()
+        let r = try await runner.run(.init(URL(fileURLWithPath: "/usr/bin/python3"), [fixture("process-helper", "py").path, "pipes"], timeout: 10), output: nil)
+        #expect(r.status == 0); #expect(r.text == String(repeating: "雪\n", count: 100)); #expect(r.stderr.count >= 100 * 16384); #expect(r.stderr.contains(Data(repeating: 101, count: 16384)))
+        let failure = try await runner.run(.init(URL(fileURLWithPath: "/usr/bin/python3"), [fixture("process-helper", "py").path, "fail"]), output: nil)
+        #expect(failure.status == 7)
+        await #expect(throws: AppFailure.timedOut) { try await runner.run(.init(URL(fileURLWithPath: "/usr/bin/python3"), [fixture("process-helper", "py").path, "hang"], timeout: 0.1), output: nil) }
+        await #expect(throws: AppFailure.oversized) { try await runner.run(.init(URL(fileURLWithPath: "/usr/bin/python3"), [fixture("process-helper", "py").path, "pipes"], outputLimit: 1000), output: nil) }
+    }
+    @Test func cancelAndQuitProcessTree() async throws {
+        let runner = ProcessRunner(), capture = Capture()
+        let task = Task { try await runner.run(.init(URL(fileURLWithPath: "/usr/bin/python3"), [fixture("process-helper", "py").path, "tree"], timeout: 10), output: { channel, data in if channel == .stdout { capture.add(data) } }) }
+        for _ in 0..<100 where !capture.text.contains("\n") { try await Task.sleep(for: .milliseconds(20)) }
+        let pids = capture.text.split(whereSeparator: \.isWhitespace).compactMap { Int32($0) }
+        #expect(pids.count == 2)
+        task.cancel()
+        do { _ = try await task.value; Issue.record("Cancellation unexpectedly succeeded") } catch is CancellationError {} catch { Issue.record(error) }
+        try await Task.sleep(for: .milliseconds(150))
+        for pid in pids { #expect(kill(pid, 0) != 0) }
+        #expect(runner.activeCount == 0)
+        let quit = Task { try await runner.run(.init(URL(fileURLWithPath: "/usr/bin/python3"), [fixture("process-helper", "py").path, "tree"], timeout: 10), output: nil) }
+        try await Task.sleep(for: .milliseconds(200)); await runner.cancelAll()
+        do { _ = try await quit.value; Issue.record("Quit unexpectedly succeeded") } catch is CancellationError {} catch { Issue.record(error) }
+        #expect(runner.activeCount == 0)
+    }
+    @Test func progressChunks() {
+        let capture = Capture(); let parser = MachineProgressParser { capture.value($0) }
+        for byte in Data("MD_PROGRESS {\"downloaded_bytes\":50,\"total_bytes\":100,\"filename\":\"雪\"}\n".utf8) { parser.accept(.stdout, Data([byte])) }
+        #expect(capture.values.count == 1); #expect(capture.values.first! == 0.5)
+    }
+    @Test func finalizationAndPersistence() async throws {
+        let root = try tempDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+        let stage = root.appendingPathComponent("stage.bin"), dest = root.appendingPathComponent("destination 雪")
+        try Data(repeating: 42, count: 100000).write(to: stage); try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: false)
+        let f = FileFinalizer()
+        let first = try await f.save(stage, to: dest, filename: "../../name.bin"), second = try await f.save(stage, to: dest, filename: "../../name.bin")
+        #expect(first != second); #expect(try Workspace.hash(first) == Workspace.hash(stage))
+        await #expect(throws: AppFailure.self) { try await f.save(stage, to: root.appendingPathComponent("missing"), filename: "x.bin") }
+        let collection = try YtDlpAdapter.normalize(Data(contentsOf: fixture("youtube", "json")), source: URL(string: "https://example.invalid/video")!)
+        var job = JobRecord(collection: collection, preferences: .init(resolutionCap: 1080, destination: dest), selected: [collection.items[0].id]); job.stage = .converting; job.children[0].stage = .converting
+        let store = JobStore(file: root.appendingPathComponent("jobs.json")); try await store.save([job]); let loaded = try await store.load()
+        #expect(loaded[0].stage == .interrupted); #expect(loaded[0].preferences.resolutionCap == 1080)
+        #expect(loaded[0].children[0].stage == .interrupted)
+    }
+}
+
+@Suite struct ConfigurationAndSecurityTests {
+    @Test func diagnosticExportOmitsPrivateData() throws {
+        let secret = "private-marker-82"
+        let url = URL(string: "https://example.invalid/\(secret)?token=credential")!
+        let item = MediaItem(id: secret, index: 1, kind: .video, title: secret, sourceURL: url)
+        let collection = MediaCollection(sourceURL: url, id: secret, title: secret, site: secret, items: [item], completenessVerified: true)
+        var job = JobRecord(collection: collection, preferences: .init(destination: URL(fileURLWithPath: "/tmp/\(secret)"), authentication: .browser(secret)), selected: [secret])
+        job.stage = .failed; job.error = secret; job.children[0].error = secret
+        var tools = ToolchainSnapshot(); tools.issues = [secret]; tools.encoders = [secret, "libx264"]
+        tools.tools[.ytDlp] = .init(name: .ytDlp, path: URL(fileURLWithPath: "/tmp/\(secret)"), resolvedPath: URL(fileURLWithPath: "/tmp/\(secret)"), version: "2026.09.25", homebrewOwned: false, architecture: secret)
+        tools.tools[.ffmpeg] = .init(name: .ffmpeg, path: url, resolvedPath: url, version: secret + " https://example.invalid", homebrewOwned: false, architecture: secret)
+        let data = try Diagnostics.report(tools: tools, jobs: [job])
+        let text = String(decoding: data, as: UTF8.self)
+        #expect(!text.contains(secret)); #expect(!text.contains("credential")); #expect(!text.contains("example.invalid"))
+        #expect(!text.contains("/tmp")); #expect(text.contains("2026.09.25")); #expect(text.contains("Failed"))
+        let root = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(root["softwareH264Available"] as? Bool == true)
+        #expect((root["jobCountsByStage"] as? [String: Int])?["Failed"] == 1)
+    }
+    @Test func configIsolationAndArgumentSafety() async throws {
+        let opts = EngineOptions.yt(.init(), .none)
+        #expect(opts.contains("--ignore-config")); #expect(opts.contains("--no-plugin-dirs")); #expect(opts.contains("--no-remote-components")); #expect(opts.contains("--no-playlist"))
+        let value = "$(touch /tmp/should-not-exist); `echo bad` 雪"
+        let r = try await ProcessRunner().run(.init(URL(fileURLWithPath: "/usr/bin/python3"), ["-c", "import sys; print(sys.argv[1])", value]), output: nil)
+        #expect(r.text.trimmingCharacters(in: .newlines) == value)
+        #expect(!FileManager.default.fileExists(atPath: "/tmp/should-not-exist"))
+        #expect(!Diagnostics.redact("Authorization: secret\nhttps://cdn.invalid/file?token=secret").contains("secret"))
+    }
+    @Test func publicOnlyAccessAndFutureStore() async throws {
+        let root = try tempDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+        let original = root.appendingPathComponent("cookies.txt"); let bytes = Data("# Netscape HTTP Cookie File\n".utf8); try bytes.write(to: original)
+        #expect(throws: AppFailure.self) { try PublicAccess.require(.cookies(original)) }
+        #expect(throws: AppFailure.self) { try PublicAccess.require(.browser("chrome")) }
+        try PublicAccess.require(.none)
+        #expect(!EngineOptions.yt(.init(), .none).contains("--cookies-from-browser"))
+        #expect(!EngineOptions.yt(.init(), .none).contains("--cookies"))
+        #expect(try Data(contentsOf: original) == bytes)
+        let file = root.appendingPathComponent("future.json"); try Data("{\"version\":99,\"jobs\":[]}".utf8).write(to: file)
+        await #expect(throws: AppFailure.self) { try await JobStore(file: file).load() }
+        #expect(FileManager.default.fileExists(atPath: file.path))
+    }
+    @Test func brokenOverrideIsNotPersistedCellarIdentity() async throws {
+        let root = try tempDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+        let broken = root.appendingPathComponent("ffmpeg"); try FileManager.default.createSymbolicLink(at: broken, withDestinationURL: root.appendingPathComponent("gone"))
+        let snapshot = await ToolchainResolver(runner: ProcessRunner()).resolve(.init(overrides: [.ffmpeg: broken]))
+        #expect(snapshot.tools[.ffmpeg]?.path != broken)
+        if let ff = snapshot.tools[.ffmpeg] { #expect(!ff.path.path.contains("/Cellar/")); #expect(ff.resolvedPath != ff.path) }
+    }
+}
+
+@Suite struct InstalledGalleryContractTests {
+    @Test func realGalleryOfflineMixedExtraction() async throws {
+        let runner = ProcessRunner(), tools = await ToolchainResolver(runner: runner).resolve(.init())
+        guard let prefix = tools.tools[.galleryDl]?.homebrewPrefix else { Issue.record("Homebrew gallery-dl is required to verify the real Instagram schema."); return }
+        let python = prefix.appendingPathComponent("opt/gallery-dl/libexec/bin/python")
+        let result = try await runner.run(.init(python, ["-I", fixture("gallery-offline", "py").path], timeout: 15), output: nil).checked()
+        let c = try GalleryDlAdapter.normalize(result.stdout, source: URL(string: "https://instagram.com/p/fixture/")!)
+        #expect(c.items.map(\.kind) == [.image, .video, .image])
+        #expect(c.items.map(\.index) == [1,2,3]); #expect(c.completenessVerified)
+        #expect(c.engine == .galleryDl)
+    }
+}
+
+@Suite struct RealFFmpegCancellationTests {
+    @Test func ownedFFmpegChildDiesOnQuit() async throws {
+        let runner = ProcessRunner(), capture = Capture()
+        let tools = await ToolchainResolver(runner: runner).resolve(.init())
+        let ff = try #require(tools.tools[.ffmpeg]?.path)
+        let parent = Task { try await runner.run(.init(URL(fileURLWithPath: "/usr/bin/python3"), [fixture("process-helper", "py").path, "ffmpeg-tree", ff.path], timeout: 10), output: { channel, data in if channel == .stdout { capture.add(data) } }) }
+        for _ in 0..<100 where !capture.text.contains("\n") { try await Task.sleep(for: .milliseconds(20)) }
+        let pids = capture.text.split(whereSeparator: \.isWhitespace).compactMap { Int32($0) }
+        #expect(pids.count == 2)
+        await runner.cancelAll()
+        do { _ = try await parent.value; Issue.record("Quit did not cancel") } catch is CancellationError {} catch { Issue.record(error) }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(runner.activeCount == 0)
+        for pid in pids { #expect(kill(pid, 0) != 0) }
+    }
+}
+
+@Suite struct PostprocessProgressTests {
+    @Test func structuredMergeStageReplacesNetworkPercentage() {
+        let stages = StageCapture()
+        let parser = MachineProgressParser(stage: { stages.add($0) }, receive: { _ in })
+        let bytes = Data("MD_POSTPROCESS {\"status\":\"started\",\"postprocessor\":\"Merger\"}\n".utf8)
+        for byte in bytes { parser.accept(.stdout, Data([byte])) }
+        #expect(stages.values == [.merging])
+    }
+}
+private final class StageCapture: @unchecked Sendable {
+    let lock = NSLock(); var values: [JobStage] = []
+    func add(_ stage: JobStage) { lock.withLock { values.append(stage) } }
+}

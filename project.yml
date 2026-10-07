@@ -1,0 +1,45 @@
+name: GrabIt
+options:
+  deploymentTarget:
+    macOS: '15.0'
+  xcodeVersion: '16.0'
+packages:
+  DownloaderCore:
+    path: Packages/DownloaderCore
+settings:
+  base:
+    SWIFT_VERSION: '6.0'
+    SWIFT_STRICT_CONCURRENCY: complete
+    MACOSX_DEPLOYMENT_TARGET: '15.0'
+    ARCHS: 'arm64 x86_64'
+    CODE_SIGNING_ALLOWED: NO
+    ENABLE_HARDENED_RUNTIME: YES
+    DEVELOPMENT_TEAM: BJZSH247Q9
+    PRODUCT_BUNDLE_IDENTIFIER: us.flymedia.GrabIt
+    MARKETING_VERSION: '0.1.0'
+    CURRENT_PROJECT_VERSION: '1'
+targets:
+  GrabIt:
+    type: application
+    productName: Grab It
+    platform: macOS
+    sources: [App]
+    dependencies:
+      - package: DownloaderCore
+    settings:
+      base:
+        PRODUCT_NAME: Grab It
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        INFOPLIST_KEY_CFBundleDisplayName: Grab It
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: '$(inherited) DIRECT_EDITION'
+        ENABLE_APP_SANDBOX: NO
+schemes:
+  GrabIt:
+    build:
+      targets:
+        GrabIt: all
+    run:
+      config: Debug
+    archive:
+      config: Release
