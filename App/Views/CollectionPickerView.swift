@@ -12,13 +12,13 @@ struct CollectionPickerView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .top) {
                     PlatformBadge(platform: SourcePlatform.identify(entry.collection.sourceURL, site: entry.collection.site))
-                    Text(entry.collection.title).font(.headline).lineLimit(2)
+                    Text(Workspace.displayTitle(entry.collection.title)).font(.headline).lineLimit(2)
                     Spacer()
                     Button("View Source") { openURL(entry.collection.sourceURL) }
                         .buttonStyle(.bordered).controlSize(.regular)
                         .help("Open the original source in your browser")
                 }
-                Text("\(entry.collection.site) · \(entry.collection.items.count) item(s)").font(.caption).foregroundStyle(.secondary)
+                Text("\(entry.collection.site)\(entry.collection.items.count > 1 && SourcePlatform.identify(entry.collection.sourceURL, site: entry.collection.site) == .instagram ? " · Carousel" : "") · \(entry.collection.items.count) item(s)").font(.caption).foregroundStyle(.secondary)
                 Text("Estimated download: ~\(StorageEstimate.formatted(estimatedBytes))").font(.caption).foregroundStyle(.secondary)
                     .help("Approximate source size for selected items. Missing metadata uses a five-minute media budget or 5 MB per photo. Conversion and retained originals can use additional storage.")
                 ForEach(entry.collection.items) { item in
@@ -26,7 +26,9 @@ struct CollectionPickerView: View {
                         Toggle(isOn: Binding(get: { entry.selected.contains(item.id) }, set: { if $0 { entry.selected.insert(item.id) } else { entry.selected.remove(item.id) } })) { Text("\(item.index). \(item.kind.rawValue.capitalized)") }.disabled(!model.eligible(item))
                         MediaPreviewView(url: item.thumbnail, kind: item.kind)
                         Spacer()
-                        if let duration = item.duration { Text(Duration.seconds(duration).formatted(.time(pattern: .minuteSecond))).font(.caption).foregroundStyle(.secondary) }
+                        if let duration = item.duration, duration.isFinite, duration > 0, duration < 1_000_000_000, item.kind != .image {
+                            Text(Duration.seconds(duration).formatted(.time(pattern: duration >= 3600 ? .hourMinuteSecond : .minuteSecond))).font(.caption).foregroundStyle(.secondary)
+                        }
                         if model.mode == .video && item.hasAudio == false && item.kind != .image { Text("Source has no audio").font(.caption).foregroundStyle(.secondary) }
                         if !model.eligible(item) { Text("No audio").font(.caption).foregroundStyle(.secondary) }
                         else if let choice = try? SourcePlanner.choose(item, preferences: .init(mode: model.mode, preset: model.preset, resolutionCap: model.resolutionCap, destination: model.destination)), item.kind != .image {

@@ -20,6 +20,8 @@ After building, `scripts/test-app-ui.sh` checks inspection dismissal and detache
 
 Inspection and queue cards show media thumbnails and bundled vector platform icons. Completed cards can generate previews from saved files if a source thumbnail expires. New downloads record their completion date and total processing time across attempts, excluding time waiting in the queue. The Video/Audio selector uses Liquid Glass on macOS 26+ and a matching material-based animated selector on macOS 15.
 
+General settings include Light, Dark, and System color modes; System is the default and changes save immediately. Square thumbnails accommodate horizontal and vertical media. Cards show video/audio length (combined length for albums), clearly labeled completion timestamps, and carousel labels for multi-item Instagram posts. Saved counts appear only for multi-item downloads. Export filenames strip reserved characters, invisible direction controls, and device names while preserving normal Unicode titles and emoji.
+
 The checked-in Xcode project is ready to use; XcodeGen is only needed to regenerate it from `project.yml`. Builds deliberately disable automatic signing. Tests need current Homebrew yt-dlp, FFmpeg/ffprobe, Deno and gallery-dl; the installed gallery-dl extractor is exercised offline with synthetic Instagram metadata. Automated tests use generated local media and a loopback HTTP server, never commercial sites. Restricted execution environments must permit that local socket and Xcode/compiler caches.
 
 Existing development installs retain their settings and queue history. Grab It uses `Application Support/Grab It` for new installs and continues using an existing legacy support folder to preserve retained-source paths.

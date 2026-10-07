@@ -29,7 +29,21 @@ import DownloaderCore
     }
 
     @MainActor static func main() {
-        let model = AppModel()
+        let suite = "us.flymedia.GrabIt.Tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = AppModel(defaults: defaults)
+        precondition(model.colorMode == .system && model.colorMode.scheme == nil)
+        for mode in ColorMode.allCases {
+            model.colorMode = mode; model.persistSettings()
+            let restored = AppModel(defaults: defaults)
+            precondition(restored.colorMode == mode)
+            precondition(restored.colorMode.scheme == mode.scheme)
+        }
+        defaults.set("Unknown", forKey: "colorMode")
+        precondition(AppModel(defaults: defaults).colorMode == .system)
+        model.colorMode = .system
+        print("PASS: System is the default; Light, Dark, and System persist and reload correctly.")
         let first = inspection("First"), middle = inspection("Middle"), last = inspection("Last")
         model.inspections = [first, middle, last]
         let firstBinding = Bindable(first).projectedValue.selected
@@ -52,7 +66,7 @@ import DownloaderCore
         precondition(lastBinding.wrappedValue == ["Last"])
         print("PASS: dismiss middle, first, last, and repeated dismissal; removed-row bindings remain safe.")
 
-        guard CommandLine.arguments.contains("--ui") else { return }
+        guard CommandLine.arguments.contains("--ui") || CommandLine.arguments.count == 1 else { return }
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
         model.mode = .video; model.resolutionCap = 1080; model.preset = .compatible
@@ -66,13 +80,27 @@ import DownloaderCore
             job.children[0].stage = .completed; job.children[0].output = thumbnail
             let manifest: [String: Any] = ["url": thumbnail.absoluteString, "size": 12_000_000, "sha256": "offline-fixture", "imageType": "png"]
             job.children[0].manifest = try! JSONDecoder().decode(OutputManifest.self, from: JSONSerialization.data(withJSONObject: manifest))
+            if index == 2 {
+                job.collectionItemCount = 3
+                var second = ChildRecord(id: "carousel-video", index: 2)
+                second.stage = .completed; second.duration = 32; second.output = thumbnail; second.manifest = job.children[0].manifest
+                job.children.append(second)
+            }
             job.startedAt = Date().addingTimeInterval(-18); job.completedAt = Date(); job.elapsedSeconds = 18
             return job
         }
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 900),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.title = "Grab It UI Checks"
-        window.contentView = NSHostingView(rootView: MainWindow(model: model))
+        window.contentView = NSHostingView(rootView: MainWindow(model: model).safeAreaInset(edge: .bottom) {
+            Button("Open Test Settings") {
+                let settings = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 630, height: 520),
+                                        styleMask: [.titled, .closable], backing: .buffered, defer: false)
+                settings.title = "Grab It Settings Checks"; settings.isReleasedWhenClosed = false
+                settings.contentView = NSHostingView(rootView: SettingsView(model: model))
+                settings.center(); settings.makeKeyAndOrderFront(nil)
+            }.padding(6)
+        })
         window.center(); window.makeKeyAndOrderFront(nil); app.activate()
         app.run()
     }

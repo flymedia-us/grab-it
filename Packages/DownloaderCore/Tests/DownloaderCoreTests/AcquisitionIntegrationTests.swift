@@ -114,7 +114,7 @@ private struct LocalInfoRunner: ProcessRunning {
             let thumbnail = try #require(await previews.data(for: URL(string: "\(base)/preview.png")!))
             let imageSource = try #require(CGImageSourceCreateWithData(thumbnail as CFData, nil))
             let image = try #require(CGImageSourceCreateImageAtIndex(imageSource, 0, nil))
-            #expect(image.width == 160); #expect(image.height <= 160)
+        #expect(image.width == 240); #expect(image.height <= 240)
             #expect(await previews.data(for: URL(string: "\(base)/oversized.bin")!) == nil)
             #expect(await previews.data(for: URL(string: "file:///tmp/preview.png")!) == nil)
             let photo = MediaItem(id: "photo", index: 1, kind: .image, title: "Public original fixture", sourceURL: URL(string: "\(base)/preview.png")!, hasAudio: false)

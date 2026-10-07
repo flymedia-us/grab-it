@@ -30,22 +30,27 @@ private struct QueueCard: View {
                 HStack(alignment: .top, spacing: 12) {
                     MediaPreviewView(url: job.thumbnail, kind: job.previewKind, fallbackURL: job.children.first?.output)
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(job.title).font(.headline).lineLimit(2)
+                        Text(Workspace.displayTitle(job.title)).font(.headline).lineLimit(2)
                         HStack(spacing: 6) {
                             PlatformBadge(platform: platform)
                             Text(platform == .web ? job.site ?? job.sourceURL.host ?? "Web" : platform.name)
-                            Text("· \(job.preferences.mode.rawValue)")
+                            Text("· \(job.contentType)")
                         }.font(.caption).foregroundStyle(.secondary)
+                        if let duration = job.mediaDuration {
+                            let length = Duration.seconds(duration).formatted(.time(pattern: duration >= 3600 ? .hourMinuteSecond : .minuteSecond))
+                            Label("\(job.children.count > 1 ? "Total length" : "Length"): \(length)", systemImage: "clock")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                     Button("View Source") { openURL(job.sourceURL) }
                         .buttonStyle(.bordered).controlSize(.regular).fixedSize()
                         .help("Open the original source in your browser")
                 }
-                Text("\(job.preferences.preset.rawValue) · \(job.preferences.destination.lastPathComponent)")
+                Text("\(job.preferences.mode == .audio && job.isAlbum ? "Audio Only · " : "")\(job.preferences.preset.rawValue) · \(job.preferences.destination.lastPathComponent)")
                     .font(.caption).foregroundStyle(.secondary).help(job.preferences.destination.path)
                 if job.selectionPending == true {
                     Text("Media will be selected automatically when this job starts.").font(.caption).foregroundStyle(.secondary)
-                } else {
+                } else if job.children.count > 1 {
                     Text("\(job.children.filter { $0.stage == .completed }.count) of \(job.children.count) saved").font(.caption)
                 }
                 storage
@@ -56,7 +61,7 @@ private struct QueueCard: View {
                             .help("Time spent processing this download, including inspection, conversion and saving. Queue wait time is excluded.")
                     }
                     if let date = job.completedAt {
-                        Text(date.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(.secondary)
+                        Text("Downloaded \(date.formatted(date: .abbreviated, time: .shortened))").font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 if model.activeJob == job.id {

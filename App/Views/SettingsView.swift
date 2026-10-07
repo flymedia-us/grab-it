@@ -7,6 +7,9 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             Form {
+                Picker("Color mode", selection: $model.colorMode) {
+                    ForEach(ColorMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }.onChange(of: model.colorMode) { model.persistSettings() }
                 LabeledContent("Default folder", value: model.destination.path)
                 Button("Choose Folder…") { model.chooseDestination() }
                 Picker("Default output", selection: $model.mode) { ForEach(OutputMode.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
@@ -48,6 +51,7 @@ struct SettingsView: View {
                 Text("Clearing history keeps exported files. Clean Staging in a queue row removes retained intermediates separately.").font(.caption).foregroundStyle(.secondary)
             }.formStyle(.grouped).tabItem { Label("Advanced", systemImage: "ellipsis.circle") }
         }.frame(width: 630, height: 520)
+        .preferredColorScheme(model.colorMode.scheme)
         .alert("Confirm Homebrew changes", isPresented: Binding(get: { confirmMutation != nil }, set: { if !$0 { confirmMutation = nil } })) {
             Button("Cancel", role: .cancel) { confirmMutation = nil }
             Button(confirmMutation == true ? "Update" : "Install") { let update = confirmMutation == true; confirmMutation = nil; model.mutateTools(update: update) }

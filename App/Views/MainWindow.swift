@@ -30,6 +30,7 @@ struct MainWindow: View {
             }
         }
         .padding(20).frame(minWidth: 600, minHeight: 440)
+        .preferredColorScheme(model.colorMode.scheme)
         .toolbar { ToolbarItem { SettingsLink { Label("Settings", systemImage: "gearshape") } } }
     }
 }

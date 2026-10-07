@@ -8,8 +8,8 @@ struct MediaPreviewView: View {
     let url: URL?
     let kind: MediaKind
     var fallbackURL: URL? = nil
-    var width: CGFloat = 100
-    var height: CGFloat = 64
+    var width: CGFloat = 88
+    var height: CGFloat = 88
     @State private var image: NSImage?
     var body: some View {
         ZStack {
@@ -34,7 +34,7 @@ struct MediaPreviewView: View {
             } else if let local, local.isFileURL, !Task.isCancelled, kind != .audio {
                 let generator = AVAssetImageGenerator(asset: AVURLAsset(url: local))
                 generator.appliesPreferredTrackTransform = true
-                generator.maximumSize = CGSize(width: 240, height: 160)
+                generator.maximumSize = CGSize(width: 240, height: 240)
                 if let frame = try? await generator.image(at: .zero), !Task.isCancelled {
                     image = NSImage(cgImage: frame.image, size: .zero)
                 }

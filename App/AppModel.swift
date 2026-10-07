@@ -3,6 +3,13 @@ import AppKit
 import Observation
 import DownloaderCore
 
+enum ColorMode: String, CaseIterable {
+    case system = "System", light = "Light", dark = "Dark"
+    var scheme: ColorScheme? {
+        switch self { case .system: nil; case .light: .light; case .dark: .dark }
+    }
+}
+
 @MainActor @Observable final class Inspection: Identifiable {
     let id = UUID()
     let collection: MediaCollection
@@ -21,6 +28,7 @@ struct FailedInspection: Identifiable {
     var resolutionCap: Int?
     var destination: URL
     var retainOriginals = false
+    var colorMode: ColorMode = .system
     var tools = ToolchainSnapshot()
     var inspections: [Inspection] = []
     var failedInspections: [FailedInspection] = []
@@ -41,21 +49,23 @@ struct FailedInspection: Identifiable {
     @ObservationIgnored private var installationTask: Task<Void, Never>?
     @ObservationIgnored private var started = false
     @ObservationIgnored private let support: URL
+    @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored lazy var queue = QueueCoordinator(runner: runner, resolver: ToolchainResolver(runner: runner), extractor: ExtractorRouter(runner: runner), store: JobStore(file: support.appendingPathComponent("jobs.json")), stagingRoot: support.appendingPathComponent("Staging"), changed: { [weak self] update in
         Task { @MainActor in
             self?.jobs = update.jobs; self?.activeJob = update.active; self?.progress = update.progress
             if let error = update.persistenceError { self?.status = error }
         }
     })
-    init() {
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         let supportRoot = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         support = AppIdentity.supportDirectory(in: supportRoot)
-        let defaults = UserDefaults.standard
         AppIdentity.importLegacySettings(into: defaults)
         destination = defaults.url(forKey: "destination") ?? FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first!
         mode = OutputMode(rawValue: defaults.string(forKey: "mode") ?? "") ?? .video
         preset = OutputPreset(rawValue: defaults.string(forKey: "preset") ?? "") ?? .compatible
         retainOriginals = defaults.bool(forKey: "retainOriginals")
+        colorMode = ColorMode(rawValue: defaults.string(forKey: "colorMode") ?? "") ?? .system
         resolutionCap = defaults.object(forKey: "resolutionCap") as? Int
         brewPrefix = defaults.url(forKey: "brewPrefix")
         for name in ToolName.allCases { toolOverrides[name] = defaults.url(forKey: "tool.\(name.rawValue)") }
@@ -79,8 +89,9 @@ struct FailedInspection: Identifiable {
         await queue.configure(configuration)
     }
     func persistSettings() {
-        let d = UserDefaults.standard
+        let d = defaults
         d.set(destination, forKey: "destination"); d.set(mode.rawValue, forKey: "mode"); d.set(preset.rawValue, forKey: "preset"); d.set(retainOriginals, forKey: "retainOriginals"); d.set(resolutionCap, forKey: "resolutionCap"); d.set(brewPrefix, forKey: "brewPrefix")
+        d.set(colorMode.rawValue, forKey: "colorMode")
         for name in ToolName.allCases { d.set(toolOverrides[name], forKey: "tool.\(name.rawValue)") }
     }
     func inspect() {

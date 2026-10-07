@@ -19,22 +19,48 @@ public enum Workspace {
         return canonical
     }
     public static func safeName(_ text: String, characterLimit: Int = 100, byteLimit: Int = 180) -> String {
-        let illegal = CharacterSet.controlCharacters.union(CharacterSet(charactersIn: "/\\:%"))
-        let sanitized = text.unicodeScalars.map { illegal.contains($0) ? "_" : String($0) }.joined()
+        let illegal = CharacterSet.illegalCharacters.union(CharacterSet(charactersIn: "/\\:%*?\"<>|"))
+        let sanitized = text.precomposedStringWithCanonicalMapping.unicodeScalars.map { scalar in
+            if hiddenFormatting(scalar) { return "" }
+            return illegal.contains(scalar) || scalar.properties.generalCategory == .control ? "_" : String(scalar)
+        }.joined()
         var bounded = "", bytes = 0, count = 0
         for character in sanitized {
             let size = String(character).utf8.count
             guard count < characterLimit, bytes + size <= byteLimit else { break }
             bounded.append(character); count += 1; bytes += size
         }
-        let clean = bounded.trimmingCharacters(in: CharacterSet(charactersIn: ". "))
-        return clean.isEmpty ? "Media" : clean
+        let clean = bounded.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".")))
+        guard !clean.isEmpty else { return "Media" }
+        // Avoid device names when exports are copied to Windows or a NAS.
+        let stem = clean.split(separator: ".").first.map(String.init)?.uppercased() ?? ""
+        let reserved = ["CON", "PRN", "AUX", "NUL"] + (1...9).flatMap { ["COM\($0)", "LPT\($0)"] }
+        return reserved.contains(stem) ? safeName("_" + clean, characterLimit: characterLimit, byteLimit: byteLimit) : clean
+    }
+    public static func displayTitle(_ text: String) -> String {
+        let scalars = text.precomposedStringWithCanonicalMapping.unicodeScalars.map { scalar in
+            if CharacterSet.whitespacesAndNewlines.contains(scalar) { return " " }
+            if hiddenFormatting(scalar) || scalar.properties.generalCategory == .control || CharacterSet.illegalCharacters.contains(scalar) { return "" }
+            return String(scalar)
+        }.joined()
+        let title = scalars.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return title.isEmpty ? "Media" : title
+    }
+    private static func hiddenFormatting(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.value {
+        case 0x00AD, 0x061C, 0x200B, 0x200E...0x200F, 0x202A...0x202E, 0x2060, 0x2066...0x2069, 0xFEFF: true
+        default: false
+        }
+    }
+    fileprivate static func safeExtension(_ text: String) -> String {
+        let ext = String(text.lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }.prefix(10))
+        return ext.isEmpty ? "bin" : ext
     }
     public static func outputFilename(title: String, sourceID: String, index: Int, extension ext: String) -> String {
-        let identity = String(safeName(sourceID).prefix(24))
+        let identity = safeName(sourceID, characterLimit: 24, byteLimit: 48)
         let suffix = " [\(identity)]-\(String(format: "%02d", index))"
         let title = safeName(title, characterLimit: 100 - suffix.count, byteLimit: 180 - suffix.utf8.count)
-        return "\(title)\(suffix).\(ext)"
+        return "\(title)\(suffix).\(safeExtension(ext))"
     }
     public static func hash(_ file: URL) throws -> Data {
         let handle = try FileHandle(forReadingFrom: file); defer { try? handle.close() }
@@ -90,7 +116,7 @@ public actor FileFinalizer: FileFinalizing {
             guard try Workspace.hash(source) == Workspace.hash(temp) else { throw AppFailure.validation("Destination copy failed its checksum check.") }
             let handle = try FileHandle(forWritingTo: temp); try handle.synchronize(); try handle.close()
             let safe = Workspace.safeName(URL(fileURLWithPath: filename).deletingPathExtension().lastPathComponent)
-            let ext = URL(fileURLWithPath: filename).pathExtension
+            let ext = Workspace.safeExtension(URL(fileURLWithPath: filename).pathExtension)
             for suffix in 0..<10000 {
                 try Task.checkCancellation()
                 let final = destination.appendingPathComponent("\(safe)\(suffix == 0 ? "" : " (\(suffix))").\(ext)")

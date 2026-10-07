@@ -92,6 +92,7 @@ public actor QueueCoordinator {
             }
             jobs[jobIndex].title = collection.title
             jobs[jobIndex].site = collection.site
+            jobs[jobIndex].collectionItemCount = collection.items.count
             if let preview = collection.items.first(where: { item in jobs[jobIndex].children.contains { $0.id == item.id } }) {
                 jobs[jobIndex].thumbnail = preview.thumbnail
                 jobs[jobIndex].mediaKind = preview.kind
@@ -99,6 +100,7 @@ public actor QueueCoordinator {
             for c in jobs[jobIndex].children.indices {
                 if let item = collection.items.first(where: { $0.id == jobs[jobIndex].children[c].id }) {
                     jobs[jobIndex].children[c].estimatedBytes = StorageEstimate.bytes(for: item, preferences: snapshot.preferences)
+                    jobs[jobIndex].children[c].duration = item.duration
                 }
             }
             snapshot = jobs[jobIndex]

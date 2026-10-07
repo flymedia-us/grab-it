@@ -106,6 +106,7 @@ public struct ChildRecord: Codable, Sendable, Identifiable {
     public var manifest: OutputManifest?
     public var retainedSource: URL?
     public var estimatedBytes: Int64?
+    public var duration: TimeInterval?
     public var error: String?
     public init(id: String, index: Int) { self.id = id; self.index = index }
 }
@@ -116,6 +117,7 @@ public struct JobRecord: Codable, Sendable, Identifiable {
     public var site: String?
     public var thumbnail: URL?
     public var mediaKind: MediaKind?
+    public var collectionItemCount: Int?
     public var startedAt: Date?
     public var completedAt: Date?
     public var elapsedSeconds: TimeInterval?
@@ -129,10 +131,11 @@ public struct JobRecord: Codable, Sendable, Identifiable {
     public init(collection: MediaCollection, preferences: OutputPreferences, selected: Set<String>) { id = UUID(); sourceURL = collection.sourceURL; title = collection.title; self.preferences = preferences; children = collection.items.filter { selected.contains($0.id) }.map { item in
         var child = ChildRecord(id: item.id, index: item.index)
         child.estimatedBytes = StorageEstimate.bytes(for: item, preferences: preferences)
+        child.duration = item.duration
         return child
     }; created = Date()
         let preview = collection.items.first { selected.contains($0.id) }
-        site = collection.site; thumbnail = preview?.thumbnail; mediaKind = preview?.kind
+        site = collection.site; thumbnail = preview?.thumbnail; mediaKind = preview?.kind; collectionItemCount = collection.items.count
     }
     public init(sourceURL: URL, preferences: OutputPreferences) {
         id = UUID(); self.sourceURL = sourceURL; title = sourceURL.host ?? "Media"
@@ -145,5 +148,20 @@ public struct JobRecord: Codable, Sendable, Identifiable {
     public var savedBytes: Int64 { children.reduce(0) { $0 + ($1.manifest?.size ?? 0) } }
     public var previewKind: MediaKind {
         preferences.mode == .audio ? .audio : mediaKind ?? (children.first?.manifest?.imageType != nil ? .image : .video)
+    }
+    public var isAlbum: Bool { (collectionItemCount ?? children.count) > 1 }
+    public var contentType: String {
+        if isAlbum {
+            return SourcePlatform.identify(sourceURL, site: site) == .instagram ? "Carousel" : "Album"
+        }
+        switch previewKind { case .image: return "Photo"; case .audio: return "Audio Only"; default: return "Video" }
+    }
+    public var mediaDuration: TimeInterval? {
+        let durations = children.compactMap { child in
+            let value = child.manifest?.properties?.effectiveDuration ?? child.duration
+            return value.flatMap { $0.isFinite && $0 > 0 && $0 < 1_000_000_000 ? $0 : nil }
+        }
+        let total = durations.reduce(0, +)
+        return durations.isEmpty || !total.isFinite || total >= 1_000_000_000 ? nil : total
     }
 }
