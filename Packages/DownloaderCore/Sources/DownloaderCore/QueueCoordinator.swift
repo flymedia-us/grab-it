@@ -21,7 +21,7 @@ public actor QueueCoordinator {
     public func restore() async throws { jobs = try await store.load(); await publish(); schedule() }
     public func configure(_ c: ToolchainConfiguration) { configuration = c }
     public func enqueue(_ job: JobRecord) async throws {
-        guard jobs.count < 100, !job.children.isEmpty else { throw AppFailure.validation("Select media, or clear finished queue history (100 job limit).") }
+        guard jobs.count < 100, !job.children.isEmpty || job.selectionPending == true else { throw AppFailure.validation("Select media, or clear finished queue history (100 job limit).") }
         jobs.append(job)
         do { try await store.save(jobs) } catch { jobs.removeLast(); throw error }
         await publish(); schedule()
@@ -73,7 +73,10 @@ public actor QueueCoordinator {
     private func reportProgress(_ value: Double?, id: UUID, expectedStage: JobStage) { guard active == id, jobs.first(where: { $0.id == id })?.stage == expectedStage else { return }; progress = value; changed(.init(jobs: jobs, active: active, progress: value, persistenceError: persistenceError)) }
     private func execute(_ id: UUID) async {
         guard let jobIndex = jobs.firstIndex(where: { $0.id == id }) else { return }
-        let snapshot = jobs[jobIndex]
+        let attemptStarted = Date()
+        jobs[jobIndex].startedAt = attemptStarted
+        jobs[jobIndex].completedAt = nil
+        var snapshot = jobs[jobIndex]
         do {
             try Task.checkCancellation()
             let tools = await resolver.resolve(configuration)
@@ -81,6 +84,25 @@ public actor QueueCoordinator {
             await stage(id, child: nil, .inspecting)
             let collection = try await extractor.inspect(snapshot.sourceURL, tools: tools, authentication: snapshot.preferences.authentication)
             guard collection.completenessVerified else { throw AppFailure.validation("Extractor could not verify the post's complete public item list. Retry later or update tools before downloading.") }
+            if snapshot.selectionPending == true {
+                let selected = Set(collection.items.filter { snapshot.preferences.mode == .video || ($0.kind != .image && $0.hasAudio != false) }.map(\.id))
+                guard !selected.isEmpty else { throw AppFailure.unsupported("No media is available for this output mode. Choose Video to save photos or media without audio.") }
+                jobs[jobIndex].children = JobRecord(collection: collection, preferences: snapshot.preferences, selected: selected).children
+                jobs[jobIndex].selectionPending = false
+            }
+            jobs[jobIndex].title = collection.title
+            jobs[jobIndex].site = collection.site
+            if let preview = collection.items.first(where: { item in jobs[jobIndex].children.contains { $0.id == item.id } }) {
+                jobs[jobIndex].thumbnail = preview.thumbnail
+                jobs[jobIndex].mediaKind = preview.kind
+            }
+            for c in jobs[jobIndex].children.indices {
+                if let item = collection.items.first(where: { $0.id == jobs[jobIndex].children[c].id }) {
+                    jobs[jobIndex].children[c].estimatedBytes = StorageEstimate.bytes(for: item, preferences: snapshot.preferences)
+                }
+            }
+            snapshot = jobs[jobIndex]
+            await publish()
             for c in snapshot.children.indices where snapshot.children[c].stage != .completed {
                 try Task.checkCancellation()
                 do {
@@ -144,6 +166,8 @@ public actor QueueCoordinator {
             for c in jobs[jobIndex].children.indices where jobs[jobIndex].children[c].stage != .completed { jobs[jobIndex].children[c].stage = .cancelled }
             jobs[jobIndex].stage = jobs[jobIndex].children.contains { $0.stage == .completed } ? .partial : .cancelled
         } catch { jobs[jobIndex].stage = jobs[jobIndex].children.contains { $0.stage == .completed } ? .partial : .failed; jobs[jobIndex].error = Diagnostics.redact(error.localizedDescription) }
+        jobs[jobIndex].elapsedSeconds = (jobs[jobIndex].elapsedSeconds ?? 0) + max(0, Date().timeIntervalSince(attemptStarted))
+        if jobs[jobIndex].stage == .completed { jobs[jobIndex].completedAt = Date() }
         await publish()
     }
 }

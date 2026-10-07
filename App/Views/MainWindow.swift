@@ -23,7 +23,7 @@ struct MainWindow: View {
                             }.frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
-                    ForEach($model.inspections) { $entry in CollectionPickerView(entry: $entry, model: model) }
+                    ForEach(model.inspections) { entry in CollectionPickerView(entry: entry, model: model) }
                     if !model.inspections.isEmpty { Divider() }
                     QueueView(model: model)
                 }

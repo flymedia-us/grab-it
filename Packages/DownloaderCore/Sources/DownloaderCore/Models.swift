@@ -61,10 +61,11 @@ public struct MediaVariant: Codable, Sendable, Equatable {
     public let width: Int?, height: Int?
     public let videoCodec: String?, audioCodec: String?
     public let fps: Double?, bitrate: Double?, language: String?, preference: Double?
+    public let estimatedBytes: Int64?
     public var hasVideo: Bool { videoCodec != "none" && (videoCodec != nil || width != nil || height != nil) }
     public var hasAudio: Bool { audioCodec != "none" && (audioCodec != nil || videoCodec == "none") }
     public var resolution: Int { min(width ?? 0, height ?? 0) }
-    public init(id: String, width: Int? = nil, height: Int? = nil, videoCodec: String? = nil, audioCodec: String? = nil, fps: Double? = nil, bitrate: Double? = nil, language: String? = nil, preference: Double? = nil) { self.id = id; self.width = width; self.height = height; self.videoCodec = videoCodec; self.audioCodec = audioCodec; self.fps = fps; self.bitrate = bitrate; self.language = language; self.preference = preference }
+    public init(id: String, width: Int? = nil, height: Int? = nil, videoCodec: String? = nil, audioCodec: String? = nil, fps: Double? = nil, bitrate: Double? = nil, language: String? = nil, preference: Double? = nil, estimatedBytes: Int64? = nil) { self.id = id; self.width = width; self.height = height; self.videoCodec = videoCodec; self.audioCodec = audioCodec; self.fps = fps; self.bitrate = bitrate; self.language = language; self.preference = preference; self.estimatedBytes = estimatedBytes }
 }
 public struct MediaItem: Codable, Sendable, Identifiable, Equatable {
     public let id: String
@@ -104,17 +105,45 @@ public struct ChildRecord: Codable, Sendable, Identifiable {
     public var output: URL?
     public var manifest: OutputManifest?
     public var retainedSource: URL?
+    public var estimatedBytes: Int64?
     public var error: String?
     public init(id: String, index: Int) { self.id = id; self.index = index }
 }
 public struct JobRecord: Codable, Sendable, Identifiable {
     public let id: UUID
     public let sourceURL: URL
-    public let title: String
+    public var title: String
+    public var site: String?
+    public var thumbnail: URL?
+    public var mediaKind: MediaKind?
+    public var startedAt: Date?
+    public var completedAt: Date?
+    public var elapsedSeconds: TimeInterval?
     public let preferences: OutputPreferences
     public var children: [ChildRecord]
     public var stage: JobStage = .waiting
     public var error: String?
+    // Optional so existing queue history decodes without a migration.
+    public var selectionPending: Bool?
     public let created: Date
-    public init(collection: MediaCollection, preferences: OutputPreferences, selected: Set<String>) { id = UUID(); sourceURL = collection.sourceURL; title = collection.title; self.preferences = preferences; children = collection.items.filter { selected.contains($0.id) }.map { ChildRecord(id: $0.id, index: $0.index) }; created = Date() }
+    public init(collection: MediaCollection, preferences: OutputPreferences, selected: Set<String>) { id = UUID(); sourceURL = collection.sourceURL; title = collection.title; self.preferences = preferences; children = collection.items.filter { selected.contains($0.id) }.map { item in
+        var child = ChildRecord(id: item.id, index: item.index)
+        child.estimatedBytes = StorageEstimate.bytes(for: item, preferences: preferences)
+        return child
+    }; created = Date()
+        let preview = collection.items.first { selected.contains($0.id) }
+        site = collection.site; thumbnail = preview?.thumbnail; mediaKind = preview?.kind
+    }
+    public init(sourceURL: URL, preferences: OutputPreferences) {
+        id = UUID(); self.sourceURL = sourceURL; title = sourceURL.host ?? "Media"
+        self.preferences = preferences; children = []; selectionPending = true; created = Date()
+    }
+    public var estimatedBytes: Int64? {
+        guard !children.isEmpty, children.allSatisfy({ $0.estimatedBytes != nil }) else { return nil }
+        return children.reduce(0) { $0 + ($1.estimatedBytes ?? 0) }
+    }
+    public var savedBytes: Int64 { children.reduce(0) { $0 + ($1.manifest?.size ?? 0) } }
+    public var previewKind: MediaKind {
+        preferences.mode == .audio ? .audio : mediaKind ?? (children.first?.manifest?.imageType != nil ? .image : .video)
+    }
 }

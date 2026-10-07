@@ -3,24 +3,37 @@ import AppKit
 import DownloaderCore
 struct IntakeView: View {
     @Bindable var model: AppModel
-    var caps: [Int] {
-        let max = model.inspections.flatMap { $0.collection.items }.flatMap(\.variants).map(\.resolution).max() ?? 0
-        return [2160,1440,1080,720,480].filter { $0 <= max }
-    }
+    let caps = [2160, 1440, 1080, 720, 480]
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                TextField("Paste a media link", text: $model.input, axis: .vertical).lineLimit(1...3).textFieldStyle(.roundedBorder).onSubmit { model.inspect() }.accessibilityLabel("Media links")
+                TextField("Paste a media link", text: $model.input).lineLimit(1).textFieldStyle(.roundedBorder).onSubmit { model.grab() }.accessibilityLabel("Media links")
+                    .onChange(of: model.input) { _, value in
+                        if value.contains(where: \.isNewline) { model.input = value.split(whereSeparator: \.isNewline).joined(separator: " ") }
+                    }
                 Button("Paste") { model.input = NSPasteboard.general.string(forType: .string) ?? "" }.help("Paste one or more HTTP(S) links")
-                Button(model.inspecting ? "Inspecting…" : "Inspect") { model.inspect() }.disabled(model.inspecting || model.installing || model.checkingTools || model.input.isEmpty)
+                Button(model.actionTitle) { model.grab() }.buttonStyle(.borderedProminent).disabled(!model.canSubmit)
             }
             HStack {
-                Picker("Output", selection: $model.mode) { ForEach(OutputMode.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).frame(width: 230).onChange(of: model.mode) { model.selectForMode() }
+                Button(model.inspecting ? "Inspecting…" : "Inspect") { model.inspect() }
+                    .buttonStyle(.bordered).controlSize(.small).tint(.secondary).foregroundStyle(.secondary)
+                    .disabled(model.inspecting || model.submitting || model.installing || model.checkingTools || model.input.isEmpty)
+                    .help("Optional: preview media and choose individual items before downloading")
+                if model.inspecting { ProgressView().controlSize(.mini) }
                 Spacer()
-                Picker("Resolution", selection: $model.resolutionCap) {
-                    Text("Highest available").tag(Int?.none)
-                    ForEach(caps, id: \.self) { cap in Text("Up to \(cap)p").tag(Optional(cap)) }
-                }.frame(width: 230).disabled(model.mode == .audio || model.inspections.flatMap { $0.collection.items }.allSatisfy { $0.kind == .image })
+                if model.hasQueuedWork { Text("New downloads will run in queue order.").font(.caption).foregroundStyle(.secondary) }
+            }
+            HStack {
+                Text("Output").fixedSize(horizontal: true, vertical: false)
+                OutputModeSwitch(selection: $model.mode).fixedSize().onChange(of: model.mode) { model.selectForMode() }
+                Spacer()
+                HStack(spacing: 8) {
+                    Text("Resolution").fixedSize(horizontal: true, vertical: false)
+                    Picker("Resolution", selection: $model.resolutionCap) {
+                        Text("Highest available").tag(Int?.none)
+                        ForEach(caps, id: \.self) { cap in Text("Up to \(String(cap))p").tag(Optional(cap)) }
+                    }.labelsHidden().frame(width: 160).disabled(model.mode == .audio)
+                }
             }
             HStack {
                 Label(model.destination.lastPathComponent, systemImage: "folder").help(model.destination.path).lineLimit(1)
@@ -34,6 +47,6 @@ struct IntakeView: View {
                 Text("Compatible output uses H.264/AAC. Sources are selected independently; conversion may be required.").font(.caption).foregroundStyle(.secondary)
             }
         }
-        .dropDestination(for: String.self) { items, _ in model.input = items.joined(separator: "\n"); return true }
+        .dropDestination(for: String.self) { items, _ in model.input = items.joined(separator: " "); return true }
     }
 }

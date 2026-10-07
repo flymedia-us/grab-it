@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		0ADA8555DF7C8F1C5C73B348 /* CollectionPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5F9330CCB5B1273D87DA1E /* CollectionPickerView.swift */; };
 		261A8CD64933BE083E2E260E /* DownloaderCore in Frameworks */ = {isa = PBXBuildFile; productRef = 033A4108EC1FEF8FA6CFB3CB /* DownloaderCore */; };
+		2CB7DCBEE35395F9A3E8B497 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AD1A4065AB5762061C4332E2 /* Assets.xcassets */; };
 		391560092C9CA13363251E48 /* GrabItApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B9DAF0A3D1C6BFCA872553A /* GrabItApp.swift */; };
 		538FB1738317BF8B66DE6CF4 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 446DC62B05A9FCA7294917E3 /* SettingsView.swift */; };
 		5A48F349274D432A64C509C4 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAF2C166F02B195C3071A7C4 /* AppModel.swift */; };
@@ -16,6 +17,8 @@
 		936E8EF19CB5FA630335E68B /* MainWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BCED6B0D87E5E1BE737919B /* MainWindow.swift */; };
 		BEDFB58246FC61483FDC94A0 /* IntakeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1218E4CC972B9B9E5EB0B363 /* IntakeView.swift */; };
 		E767F3070F6C3F9B95146974 /* MediaPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D32086EA2FC12BB082BDAAD /* MediaPreviewView.swift */; };
+		F563E6341BEAA5693FDE29D8 /* PlatformBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BB5956C6A1336ED4CDAF171 /* PlatformBadge.swift */; };
+		F8D95A0A3D85FF2724441FC8 /* OutputModeSwitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = DABA21A57420ED5ADFD89576 /* OutputModeSwitch.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -23,10 +26,13 @@
 		205113FA7CE9E295ED8E2BED /* QueueView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueView.swift; sourceTree = "<group>"; };
 		2D32086EA2FC12BB082BDAAD /* MediaPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaPreviewView.swift; sourceTree = "<group>"; };
 		446DC62B05A9FCA7294917E3 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		4BB5956C6A1336ED4CDAF171 /* PlatformBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformBadge.swift; sourceTree = "<group>"; };
 		4D5F9330CCB5B1273D87DA1E /* CollectionPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionPickerView.swift; sourceTree = "<group>"; };
 		7BCED6B0D87E5E1BE737919B /* MainWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindow.swift; sourceTree = "<group>"; };
 		84973634B2329612F4A20711 /* Grab It.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Grab It.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		8B9DAF0A3D1C6BFCA872553A /* GrabItApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrabItApp.swift; sourceTree = "<group>"; };
+		AD1A4065AB5762061C4332E2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		DABA21A57420ED5ADFD89576 /* OutputModeSwitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutputModeSwitch.swift; sourceTree = "<group>"; };
 		E940133CEF1D2D56F2E56E42 /* DownloaderCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DownloaderCore; path = Packages/DownloaderCore; sourceTree = SOURCE_ROOT; };
 		FAF2C166F02B195C3071A7C4 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -47,6 +53,7 @@
 			isa = PBXGroup;
 			children = (
 				FAF2C166F02B195C3071A7C4 /* AppModel.swift */,
+				AD1A4065AB5762061C4332E2 /* Assets.xcassets */,
 				8B9DAF0A3D1C6BFCA872553A /* GrabItApp.swift */,
 				436DFDCC6E02C3495C115737 /* Views */,
 			);
@@ -69,6 +76,8 @@
 				1218E4CC972B9B9E5EB0B363 /* IntakeView.swift */,
 				7BCED6B0D87E5E1BE737919B /* MainWindow.swift */,
 				2D32086EA2FC12BB082BDAAD /* MediaPreviewView.swift */,
+				DABA21A57420ED5ADFD89576 /* OutputModeSwitch.swift */,
+				4BB5956C6A1336ED4CDAF171 /* PlatformBadge.swift */,
 				205113FA7CE9E295ED8E2BED /* QueueView.swift */,
 				446DC62B05A9FCA7294917E3 /* SettingsView.swift */,
 			);
@@ -99,6 +108,7 @@
 			buildConfigurationList = 5AFC86170EB475AAEAE600B1 /* Build configuration list for PBXNativeTarget "GrabIt" */;
 			buildPhases = (
 				9F5F36A6CF56002CE8BE3A57 /* Sources */,
+				45A5E88B72A91CBCE00B3725 /* Resources */,
 				E900C95E1859F4ED206E3F77 /* Frameworks */,
 			);
 			buildRules = (
@@ -149,6 +159,17 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXResourcesBuildPhase section */
+		45A5E88B72A91CBCE00B3725 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2CB7DCBEE35395F9A3E8B497 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		9F5F36A6CF56002CE8BE3A57 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -160,6 +181,8 @@
 				BEDFB58246FC61483FDC94A0 /* IntakeView.swift in Sources */,
 				936E8EF19CB5FA630335E68B /* MainWindow.swift in Sources */,
 				E767F3070F6C3F9B95146974 /* MediaPreviewView.swift in Sources */,
+				F8D95A0A3D85FF2724441FC8 /* OutputModeSwitch.swift in Sources */,
+				F563E6341BEAA5693FDE29D8 /* PlatformBadge.swift in Sources */,
 				7FBCB1EC2AB576606CAA12B9 /* QueueView.swift in Sources */,
 				538FB1738317BF8B66DE6CF4 /* SettingsView.swift in Sources */,
 			);

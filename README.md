@@ -4,6 +4,8 @@ A macOS 15+ SwiftUI app built from the specification in [docs/SPEC.md](docs/SPEC
 
 This is a working **direct-edition development build**, not an accepted v1 release. It inspects media, snapshots output settings, queues selected items, acquires the best suitable source, probes it, plans copy/encode operations, validates and saves to your chosen folder. Video exports use H.264/AAC MP4; Audio Only uses AAC M4A. Original mode preserves codecs in Matroska. Instagram images keep their original bytes and validated image type. Collection children retain independent outcomes and retry without re-saving completed children.
 
+Paste a link into the single-line field and choose **Grab It** (or press Return) to immediately add a job and start downloading. During active work, **Queue It** adds downloads in FIFO order. Queue cards display newest first; downloads run oldest first. The secondary **Inspect** button optionally previews media and lets you select collection items first. Inspection and queue cards include secondary **View Source** buttons that open the original page in your browser, plus estimated download sizes; completed jobs show actual saved bytes. Estimates use source sizes or bitrate/duration when available, with rough five-minute media and 5 MB photo budgets otherwise. Conversion and retained originals can require additional temporary storage.
+
 ## Build and run
 
 Open `GrabIt.xcodeproj` in Xcode 16+ with Swift 6, or run:
@@ -13,6 +15,10 @@ scripts/build.sh Debug
 open ".build/xcode/Build/Products/Debug/Grab It.app"
 scripts/test.sh
 ```
+
+After building, `scripts/test-app-ui.sh` checks inspection dismissal and detached selection bindings offline. Pass the derived-data path and configuration when using a custom build folder, for example `scripts/test-app-ui.sh .build/tweak-xcode Release`. Add `--ui` as the third argument to open a fixture window for checking buttons and queue display without starting downloads or restoring queue history.
+
+Inspection and queue cards show media thumbnails and bundled vector platform icons. Completed cards can generate previews from saved files if a source thumbnail expires. New downloads record their completion date and total processing time across attempts, excluding time waiting in the queue. The Video/Audio selector uses Liquid Glass on macOS 26+ and a matching material-based animated selector on macOS 15.
 
 The checked-in Xcode project is ready to use; XcodeGen is only needed to regenerate it from `project.yml`. Builds deliberately disable automatic signing. Tests need current Homebrew yt-dlp, FFmpeg/ffprobe, Deno and gallery-dl; the installed gallery-dl extractor is exercised offline with synthetic Instagram metadata. Automated tests use generated local media and a loopback HTTP server, never commercial sites. Restricted execution environments must permit that local socket and Xcode/compiler caches.
 

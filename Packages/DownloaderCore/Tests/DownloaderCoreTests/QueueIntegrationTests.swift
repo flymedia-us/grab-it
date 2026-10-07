@@ -37,7 +37,99 @@ private final class QueueTracker: @unchecked Sendable {
     func accept(_ update: QueueUpdate) { lock.withLock { current = update } }
     var update: QueueUpdate? { lock.withLock { current } }
 }
+private actor GatedExtractor: MediaExtracting {
+    var calls: [URL] = []
+    private var gate: CheckedContinuation<Void, Never>?
+    func inspect(_ url: URL, tools: ToolchainSnapshot, authentication: AuthReference) async throws -> MediaCollection {
+        calls.append(url)
+        if calls.count == 1 { await withCheckedContinuation { gate = $0 } }
+        throw AppFailure.unsupported("Fixture inspection failure")
+    }
+    func release() { gate?.resume(); gate = nil }
+}
 @Suite struct QueueIntegrationTests {
+    @Test func directSubmissionsWaitInFIFOOrderAndCanRetryInspection() async throws {
+        let root = try tempDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+        let extractor = GatedExtractor(), tracker = QueueTracker(), runner = ProcessRunner()
+        let queue = QueueCoordinator(runner: runner, resolver: FixedResolver(snapshot: .init()), extractor: extractor, store: JobStore(file: root.appendingPathComponent("jobs.json")), stagingRoot: root.appendingPathComponent("staging"), changed: { tracker.accept($0) })
+        let urls = (1...3).map { URL(string: "https://example.invalid/\($0)")! }
+        let jobs = urls.map { JobRecord(sourceURL: $0, preferences: prefs(1080)) }
+        try await queue.enqueue(jobs[0])
+        for _ in 0..<100 where await extractor.calls.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        try await queue.enqueue(jobs[1]); try await queue.enqueue(jobs[2])
+        #expect(await extractor.calls == [urls[0]])
+        #expect(tracker.update?.jobs.map(\.stage) == [.inspecting, .waiting, .waiting])
+        #expect(tracker.update?.jobs.map(\.id) == jobs.map(\.id))
+        #expect(tracker.update?.jobs.first?.startedAt != nil)
+        #expect(tracker.update?.jobs.dropFirst().allSatisfy { $0.startedAt == nil } == true)
+        #expect(tracker.update?.jobs.allSatisfy { $0.preferences.resolutionCap == 1080 } == true)
+        await extractor.release()
+        for _ in 0..<200 {
+            if tracker.update?.jobs.allSatisfy({ $0.stage == .failed }) == true && tracker.update?.active == nil { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(await extractor.calls == urls)
+        #expect(tracker.update?.jobs.allSatisfy { $0.stage == .failed && $0.selectionPending == true } == true)
+        await queue.retry(jobs[0].id)
+        for _ in 0..<200 {
+            if await extractor.calls.count == 4 && tracker.update?.active == nil { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(await extractor.calls == urls + [urls[0]])
+        await queue.shutdown()
+    }
+
+    @Test func directSubmissionAutomaticallySelectsAndSavesImages() async throws {
+        let root = try tempDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+        let image = root.appendingPathComponent("fixture.png"), dest = root.appendingPathComponent("exports")
+        let bytes = try #require(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+afo0AAAAASUVORK5CYII="))
+        try bytes.write(to: image); try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
+        #expect(try OutputValidator.image(image) == "png")
+        let url = URL(string: "https://instagram.com/p/fixture/")!
+        let thumbnail = URL(string: "https://example.invalid/preview.png")!
+        let items = [1, 3].map { MediaItem(id: "photo-\($0)", index: $0, kind: .image, title: "Photo", sourceURL: url, thumbnail: thumbnail, hasAudio: false) }
+        let collection = MediaCollection(sourceURL: url, id: "post", title: "Photos", site: "Fixture", items: items, completenessVerified: true, engine: .galleryDl)
+        var tools = ToolchainSnapshot()
+        tools.tools[.galleryDl] = ToolInfo(name: .galleryDl, path: URL(fileURLWithPath: "/fixture/gallery-dl"), resolvedPath: URL(fileURLWithPath: "/fixture/gallery-dl"), version: "fixture", homebrewOwned: false, architecture: "fixture")
+        let runner = GalleryFixtureRunner(real: ProcessRunner(), image: image, video: image), tracker = QueueTracker()
+        let queue = QueueCoordinator(runner: runner, resolver: FixedResolver(snapshot: tools), extractor: FixedExtractor(collection: collection), store: JobStore(file: root.appendingPathComponent("jobs.json")), stagingRoot: root.appendingPathComponent("staging"), changed: { tracker.accept($0) })
+        try await queue.enqueue(JobRecord(sourceURL: url, preferences: .init(destination: dest)))
+        for _ in 0..<200 {
+            if tracker.update?.jobs.first?.stage == .completed && tracker.update?.active == nil { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let result = try #require(tracker.update?.jobs.first)
+        #expect(result.stage == .completed)
+        #expect(result.title == "Photos")
+        #expect(result.thumbnail == thumbnail)
+        #expect(result.site == "Fixture")
+        #expect(result.previewKind == .image)
+        #expect(result.elapsedSeconds ?? 0 > 0)
+        #expect(try #require(result.completedAt) >= #require(result.startedAt))
+        #expect(result.selectionPending == false)
+        #expect(result.children.map(\.id) == ["photo-1", "photo-3"])
+        #expect(result.estimatedBytes == 10_000_000)
+        #expect(result.savedBytes == Int64(bytes.count * 2))
+        #expect(await runner.downloads == 2)
+        let restored = try #require(try await JobStore(file: root.appendingPathComponent("jobs.json")).load().first)
+        #expect(restored.thumbnail == thumbnail)
+        #expect(restored.completedAt == result.completedAt)
+        #expect(restored.elapsedSeconds == result.elapsedSeconds)
+        await queue.shutdown()
+
+        let audioTracker = QueueTracker()
+        let audioQueue = QueueCoordinator(runner: runner, resolver: FixedResolver(snapshot: tools), extractor: FixedExtractor(collection: collection), store: JobStore(file: root.appendingPathComponent("audio-jobs.json")), stagingRoot: root.appendingPathComponent("audio-staging"), changed: { audioTracker.accept($0) })
+        try await audioQueue.enqueue(JobRecord(sourceURL: url, preferences: .init(mode: .audio, destination: dest)))
+        for _ in 0..<200 {
+            if audioTracker.update?.jobs.first?.stage == .failed && audioTracker.update?.active == nil { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(audioTracker.update?.jobs.first?.stage == .failed)
+        #expect(audioTracker.update?.jobs.first?.error?.contains("Choose Video") == true)
+        #expect(await runner.downloads == 2)
+        await audioQueue.shutdown()
+    }
+
     @Test func partialCarouselRetriesOnlyFailedChild() async throws {
         let real = ProcessRunner(); var tools = await ToolchainResolver(runner: real).resolve(.init())
         guard let ff = tools.tools[.ffmpeg]?.path else { Issue.record("Required Homebrew media tools are missing from the acceptance-test machine."); return }

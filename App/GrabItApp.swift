@@ -9,7 +9,7 @@ import DownloaderCore
             MainWindow(model: model).task { delegate.model = model; await model.start() }
         }
         .defaultSize(width: 700, height: 620)
-        .commands { CommandGroup(replacing: .newItem) {}; CommandGroup(after: .pasteboard) { Button("Inspect Link") { model.inspect() }.keyboardShortcut(.return, modifiers: .command) } }
+        .commands { CommandGroup(replacing: .newItem) {}; CommandGroup(after: .pasteboard) { Button(model.actionTitle) { model.grab() }.keyboardShortcut(.return, modifiers: .command).disabled(!model.canSubmit) } }
         Settings { SettingsView(model: model) }
     }
 }

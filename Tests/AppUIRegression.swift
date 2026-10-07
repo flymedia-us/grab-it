@@ -1,0 +1,79 @@
+import AppKit
+import SwiftUI
+import DownloaderCore
+
+/// Offline checks for inspection removal and a fixture window for exercising
+/// the actual SwiftUI buttons without starting downloads or restoring history.
+@main enum AppUIRegression {
+    @MainActor static func inspection(_ title: String, source: URL? = nil, thumbnail: URL? = nil) -> Inspection {
+        let url = source ?? URL(string: "https://example.invalid/\(title)")!
+        let item = MediaItem(id: title, index: 1, kind: .video, title: title, sourceURL: url, thumbnail: thumbnail, duration: 60,
+                             variants: [.init(id: "1080", width: 1920, height: 1080, videoCodec: "h264", audioCodec: "aac")], hasAudio: true)
+        let collection = MediaCollection(sourceURL: url, id: title, title: title, site: "Offline fixture", items: [item], completenessVerified: true)
+        return Inspection(collection: collection, selected: [item.id])
+    }
+
+    @MainActor static func preview(_ name: String, color: NSColor) -> URL {
+        let image = NSImage(size: NSSize(width: 480, height: 300), flipped: false) { rect in
+            NSGradient(starting: color, ending: .systemIndigo)!.draw(in: rect, angle: 30)
+            NSColor.white.withAlphaComponent(0.2).setFill()
+            NSBezierPath(ovalIn: NSRect(x: 240, y: 90, width: 280, height: 280)).fill()
+            NSBezierPath(ovalIn: NSRect(x: -60, y: -120, width: 340, height: 340)).fill()
+            NSAttributedString(string: name, attributes: [.font: NSFont.systemFont(ofSize: 32, weight: .bold), .foregroundColor: NSColor.white]).draw(at: NSPoint(x: 30, y: 35))
+            return true
+        }
+        let bitmap = NSBitmapImageRep(data: image.tiffRepresentation!)!
+        let url = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("preview-\(name).png")
+        try! bitmap.representation(using: .png, properties: [:])!.write(to: url)
+        return url
+    }
+
+    @MainActor static func main() {
+        let model = AppModel()
+        let first = inspection("First"), middle = inspection("Middle"), last = inspection("Last")
+        model.inspections = [first, middle, last]
+        let firstBinding = Bindable(first).projectedValue.selected
+        let middleBinding = Bindable(middle).projectedValue.selected
+        let lastBinding = Bindable(last).projectedValue.selected
+
+        model.dismissInspection(middle.id)
+        precondition(model.inspections.map(\.id) == [first.id, last.id])
+        // Removed rows can still read/write during SwiftUI teardown. They must
+        // not access an array index or accidentally mutate a surviving row.
+        middleBinding.wrappedValue = []
+        precondition(firstBinding.wrappedValue == ["First"])
+        precondition(lastBinding.wrappedValue == ["Last"])
+        model.dismissInspection(first.id)
+        firstBinding.wrappedValue = []
+        precondition(model.inspections.map(\.id) == [last.id])
+        model.dismissInspection(last.id)
+        model.dismissInspection(last.id)
+        precondition(model.inspections.isEmpty)
+        precondition(lastBinding.wrappedValue == ["Last"])
+        print("PASS: dismiss middle, first, last, and repeated dismissal; removed-row bindings remain safe.")
+
+        guard CommandLine.arguments.contains("--ui") else { return }
+        let app = NSApplication.shared
+        app.setActivationPolicy(.regular)
+        model.mode = .video; model.resolutionCap = 1080; model.preset = .compatible
+        let coast = preview("Coast", color: .systemTeal), music = preview("Music", color: .systemPink)
+        model.inspections = [inspection("Coastal sunset", source: URL(string: "https://youtube.com/watch?v=fixture")!, thumbnail: coast)]
+        let sources = ["https://youtube.com/watch?v=fixture", "https://tiktok.com/@fixture/video/1", "https://instagram.com/p/fixture/"]
+        model.jobs = ["Coastal sunset", "Live session", "Weekend highlights"].enumerated().map { index, title in
+            let thumbnail = index == 1 ? music : coast
+            var job = JobRecord(collection: inspection(title, source: URL(string: sources[index])!, thumbnail: thumbnail).collection, preferences: model.preferences, selected: [title])
+            job.stage = .completed
+            job.children[0].stage = .completed; job.children[0].output = thumbnail
+            let manifest: [String: Any] = ["url": thumbnail.absoluteString, "size": 12_000_000, "sha256": "offline-fixture", "imageType": "png"]
+            job.children[0].manifest = try! JSONDecoder().decode(OutputManifest.self, from: JSONSerialization.data(withJSONObject: manifest))
+            job.startedAt = Date().addingTimeInterval(-18); job.completedAt = Date(); job.elapsedSeconds = 18
+            return job
+        }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 900),
+                              styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+        window.title = "Grab It UI Checks"
+        window.contentView = NSHostingView(rootView: MainWindow(model: model))
+        window.center(); window.makeKeyAndOrderFront(nil); app.activate()
+        app.run()
+    }
+}

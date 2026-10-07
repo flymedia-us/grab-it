@@ -2,6 +2,8 @@
 
 Original Swift and the small original C process-group bridge: MIT, copyright 2026 Fly Media LLC. The Apple frameworks and Swift runtime come from the platform/toolchain, under Apple's and the Swift project's applicable terms. No third-party source package or external media runtime is redistributed in the direct app bundle. Reference-only use of Downer did not reuse its code or branding.
 
+The bundled YouTube, TikTok, Instagram, X, Vimeo, Facebook, Twitch and Reddit SVG marks come from [Simple Icons 13.21.0](https://github.com/simple-icons/simple-icons/tree/13.21.0/icons), dedicated under [CC0 1.0](docs/licenses/simple-icons-CC0.txt). They identify the source platform. Brand names and trademarks belong to their respective owners; no affiliation or endorsement is implied.
+
 Observed external runtime stack on 6 October 2026:
 
 - **yt-dlp 2026.08.19**, Homebrew revision `_2`: installed source-package metadata declares **Unlicense**. This is not a claim about every upstream precompiled executable: upstream standalone distributions incorporate components with their own notices and some artifacts are GPLv3+. See the [upstream license section](https://github.com/yt-dlp/yt-dlp#license) and [third-party licenses](https://github.com/yt-dlp/yt-dlp/blob/master/THIRD_PARTY_LICENSES.txt).

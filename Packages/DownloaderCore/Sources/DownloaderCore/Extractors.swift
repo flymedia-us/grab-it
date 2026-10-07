@@ -34,7 +34,7 @@ public struct YtDlpAdapter: MediaExtracting {
             let formats = entry["formats"] as? [[String: Any]] ?? [entry]
             let variants = formats.compactMap { f -> MediaVariant? in
                 guard let id = f["format_id"] as? String, !(f["has_drm"] as? Bool ?? false) else { return nil }
-                return MediaVariant(id: id, width: f["width"] as? Int, height: f["height"] as? Int, videoCodec: f["vcodec"] as? String, audioCodec: f["acodec"] as? String, fps: (f["fps"] as? NSNumber)?.doubleValue, bitrate: (f["tbr"] as? NSNumber)?.doubleValue, language: f["language"] as? String, preference: (f["language_preference"] as? NSNumber)?.doubleValue)
+                return MediaVariant(id: id, width: f["width"] as? Int, height: f["height"] as? Int, videoCodec: f["vcodec"] as? String, audioCodec: f["acodec"] as? String, fps: (f["fps"] as? NSNumber)?.doubleValue, bitrate: (f["tbr"] as? NSNumber)?.doubleValue, language: f["language"] as? String, preference: (f["language_preference"] as? NSNumber)?.doubleValue, estimatedBytes: (f["filesize"] as? NSNumber)?.int64Value ?? (f["filesize_approx"] as? NSNumber)?.int64Value)
             }
             let id = entry["id"] as? String ?? "\(postID)-\(offset + 1)"
             let itemURL = (entry["webpage_url"] as? String).flatMap(URL.init(string:)) ?? source
