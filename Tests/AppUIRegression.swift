@@ -87,8 +87,18 @@ import DownloaderCore
                 job.children.append(second)
             }
             job.startedAt = Date().addingTimeInterval(-18); job.completedAt = Date(); job.elapsedSeconds = 18
+            if index == 2 {
+                job.stage = .waiting; job.selectionPending = true
+                job.startedAt = nil; job.completedAt = nil; job.elapsedSeconds = nil
+                for i in job.children.indices {
+                    job.children[i].stage = .waiting; job.children[i].output = nil; job.children[i].manifest = nil; job.children[i].estimatedBytes = 12_000_000
+                }
+            }
             return job
         }
+        var pending = JobRecord(sourceURL: URL(string: "https://youtube.com/watch?v=pending")!, preferences: model.preferences)
+        pending.metadataState = .loading
+        model.jobs.append(pending)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 900),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.title = "Grab It UI Checks"

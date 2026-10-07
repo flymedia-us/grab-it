@@ -30,6 +30,7 @@ import Testing
         let job = JobRecord(collection: collection(), preferences: prefs(), selected: ["photo", "video"])
         var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(job)) as? [String: Any])
         json.removeValue(forKey: "collectionItemCount")
+        json.removeValue(forKey: "metadataState")
         var children = try #require(json["children"] as? [[String: Any]])
         for index in children.indices { children[index].removeValue(forKey: "duration") }
         json["children"] = children

@@ -24,45 +24,46 @@ private struct QueueCard: View {
     @Bindable var model: AppModel
     @Environment(\.openURL) private var openURL
     private var platform: SourcePlatform { SourcePlatform.identify(job.sourceURL, site: job.site) }
+    private var location: String { (job.preferences.destination.path as NSString).abbreviatingWithTildeInPath }
     var body: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .top, spacing: 12) {
                     MediaPreviewView(url: job.thumbnail, kind: job.previewKind, fallbackURL: job.children.first?.output)
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(Workspace.displayTitle(job.title)).font(.headline).lineLimit(2)
-                        HStack(spacing: 6) {
-                            PlatformBadge(platform: platform)
-                            Text(platform == .web ? job.site ?? job.sourceURL.host ?? "Web" : platform.name)
-                            Text("· \(job.contentType)")
-                        }.font(.caption).foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(alignment: .top, spacing: 12) {
+                                Text(Workspace.displayTitle(job.title)).font(.headline).lineLimit(2)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Button("View Source") { openURL(job.sourceURL) }
+                                    .buttonStyle(.bordered).controlSize(.regular).fixedSize()
+                                    .help("Open the original source in your browser")
+                            }
+                            HStack(spacing: 6) {
+                                PlatformBadge(platform: platform)
+                                Text(platform == .web ? job.site ?? job.sourceURL.host ?? "Web" : platform.name)
+                                Text("· \(job.contentType)")
+                            }.font(.caption).foregroundStyle(.secondary)
+                        }
                         if let duration = job.mediaDuration {
                             let length = Duration.seconds(duration).formatted(.time(pattern: duration >= 3600 ? .hourMinuteSecond : .minuteSecond))
                             Label("\(job.children.count > 1 ? "Total length" : "Length"): \(length)", systemImage: "clock")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
-                    }.frame(maxWidth: .infinity, alignment: .leading)
-                    Button("View Source") { openURL(job.sourceURL) }
-                        .buttonStyle(.bordered).controlSize(.regular).fixedSize()
-                        .help("Open the original source in your browser")
-                }
-                Text("\(job.preferences.mode == .audio && job.isAlbum ? "Audio Only · " : "")\(job.preferences.preset.rawValue) · \(job.preferences.destination.lastPathComponent)")
-                    .font(.caption).foregroundStyle(.secondary).help(job.preferences.destination.path)
-                if job.selectionPending == true {
-                    Text("Media will be selected automatically when this job starts.").font(.caption).foregroundStyle(.secondary)
-                } else if job.children.count > 1 {
-                    Text("\(job.children.filter { $0.stage == .completed }.count) of \(job.children.count) saved").font(.caption)
-                }
-                storage
-                if job.stage == .completed {
-                    if let elapsed = job.elapsedSeconds {
-                        Label("Downloaded in \(Duration.seconds(max(1, elapsed)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated)))", systemImage: "timer")
+                        Text("Format: \(job.preferences.preset.rawValue)\(job.preferences.mode == .audio && job.isAlbum ? " · Audio Only" : "")")
                             .font(.caption).foregroundStyle(.secondary)
-                            .help("Time spent processing this download, including inspection, conversion and saving. Queue wait time is excluded.")
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if job.stage == .waiting && job.metadataState == .loading {
+                    HStack(spacing: 6) {
+                        ProgressView().controlSize(.small)
+                        Text("Loading media details…").font(.caption).foregroundStyle(.secondary)
                     }
-                    if let date = job.completedAt {
-                        Text("Downloaded \(date.formatted(date: .abbreviated, time: .shortened))").font(.caption).foregroundStyle(.secondary)
-                    }
+                } else if job.stage == .waiting && job.metadataState == .unavailable {
+                    Text("Media details unavailable. Will retry when the download starts.").font(.caption).foregroundStyle(.secondary)
+                }
+                if job.children.count > 1 {
+                    Text("\(job.children.filter { $0.stage == .completed }.count) of \(job.children.count) saved").font(.caption)
                 }
                 if model.activeJob == job.id {
                     if let progress = model.progress {
@@ -76,6 +77,15 @@ private struct QueueCard: View {
                         ForEach(job.children.filter { $0.error != nil }) { child in Text("Item \(child.index): \(child.error ?? "")").font(.caption).textSelection(.enabled) }
                     }
                     SettingsLink { Text("Tools Settings") }.font(.caption)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    storage.lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength: 0)
+                    if job.stage == .completed, let date = job.completedAt {
+                        Text("Downloaded at \(date.formatted(date: .omitted, time: .shortened))")
+                            .font(.caption).foregroundStyle(.secondary).fixedSize()
+                            .help(date.formatted(date: .abbreviated, time: .standard))
+                    }
                 }
                 HStack {
                     if model.activeJob == job.id || job.stage == .waiting { Button("Cancel") { Task { await model.queue.cancel(job.id) } } }
@@ -92,15 +102,15 @@ private struct QueueCard: View {
             }.padding(6).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
-    @ViewBuilder private var storage: some View {
-        if job.stage == .completed {
-            Text("Storage: \(StorageEstimate.formatted(job.savedBytes)) saved").font(.caption).foregroundStyle(.secondary)
-        } else {
-            if let bytes = job.estimatedBytes {
-                Text("Estimated download: ~\(StorageEstimate.formatted(bytes))").font(.caption).foregroundStyle(.secondary)
-                    .help("Approximate source size. Missing metadata uses a five-minute media budget or 5 MB per photo. Conversion and retained originals can use additional storage.")
-            } else { Text("Storage estimate available after inspection").font(.caption).foregroundStyle(.secondary) }
-            if job.savedBytes > 0 { Text("Storage: \(StorageEstimate.formatted(job.savedBytes)) saved so far").font(.caption).foregroundStyle(.secondary) }
+    private var storageText: String {
+        if job.stage == .completed || job.savedBytes > 0 {
+            return "\(StorageEstimate.formatted(job.savedBytes)) used in \(location)"
         }
+        if let bytes = job.estimatedBytes { return "~\(StorageEstimate.formatted(bytes)) estimated in \(location)" }
+        return "Storage pending · \(location)"
+    }
+    private var storage: some View {
+        Text(storageText).font(.caption).foregroundStyle(.secondary)
+            .help("\(job.preferences.destination.path)\n\(job.stage == .completed ? "Size of saved files." : "Used storage counts saved files. Estimates use source metadata; conversion and retained originals can require additional storage.")")
     }
 }

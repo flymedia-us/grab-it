@@ -21,7 +21,6 @@ struct IntakeView: View {
                     .help("Optional: preview media and choose individual items before downloading")
                 if model.inspecting { ProgressView().controlSize(.mini) }
                 Spacer()
-                if model.hasQueuedWork { Text("New downloads will run in queue order.").font(.caption).foregroundStyle(.secondary) }
             }
             HStack {
                 Text("Output").fixedSize(horizontal: true, vertical: false)

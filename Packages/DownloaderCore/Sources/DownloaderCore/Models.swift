@@ -91,6 +91,7 @@ public struct MediaCollection: Codable, Sendable, Equatable {
     public init(sourceURL: URL, id: String, title: String, site: String, items: [MediaItem], completenessVerified: Bool, engine: ExtractionEngine = .ytDlp) { self.engine = engine; self.sourceURL = sourceURL; self.id = id; self.title = title; self.site = site; self.items = items; self.completenessVerified = completenessVerified }
 }
 public enum JobStage: String, Codable, Sendable { case waiting = "Waiting", inspecting = "Inspecting", downloading = "Downloading", merging = "Merging", converting = "Converting", checking = "Checking", saving = "Saving", completed = "Completed", failed = "Failed", cancelled = "Cancelled", interrupted = "Interrupted", partial = "Partially completed" }
+public enum MetadataState: String, Codable, Sendable { case loading, ready, unavailable }
 public struct OutputManifest: Codable, Sendable {
     public let url: URL
     public let size: Int64
@@ -118,6 +119,7 @@ public struct JobRecord: Codable, Sendable, Identifiable {
     public var thumbnail: URL?
     public var mediaKind: MediaKind?
     public var collectionItemCount: Int?
+    public var metadataState: MetadataState?
     public var startedAt: Date?
     public var completedAt: Date?
     public var elapsedSeconds: TimeInterval?
@@ -135,7 +137,7 @@ public struct JobRecord: Codable, Sendable, Identifiable {
         return child
     }; created = Date()
         let preview = collection.items.first { selected.contains($0.id) }
-        site = collection.site; thumbnail = preview?.thumbnail; mediaKind = preview?.kind; collectionItemCount = collection.items.count
+        site = collection.site; thumbnail = preview?.thumbnail; mediaKind = preview?.kind; collectionItemCount = collection.items.count; metadataState = .ready
     }
     public init(sourceURL: URL, preferences: OutputPreferences) {
         id = UUID(); self.sourceURL = sourceURL; title = sourceURL.host ?? "Media"

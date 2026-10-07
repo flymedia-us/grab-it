@@ -80,13 +80,13 @@ struct FailedInspection: Identifiable {
     func start() async {
         guard !started else { return }; started = true
         await recheck()
-        do { await queue.configure(configuration); try await queue.restore() } catch { status = error.localizedDescription }
+        do { await queue.configure(configuration, tools: tools); try await queue.restore() } catch { status = error.localizedDescription }
     }
     func recheck() async {
         guard !checkingTools, !installing, activeJob == nil else { return }
         checkingTools = true; defer { checkingTools = false }
         tools = await ToolchainResolver(runner: runner).resolve(configuration)
-        await queue.configure(configuration)
+        await queue.configure(configuration, tools: tools)
     }
     func persistSettings() {
         let d = defaults

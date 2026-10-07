@@ -34,8 +34,13 @@ private actor FailOnceFinalizer: FileFinalizing {
 }
 private final class QueueTracker: @unchecked Sendable {
     let lock = NSLock(); private var current: QueueUpdate?
-    func accept(_ update: QueueUpdate) { lock.withLock { current = update } }
+    private var starts: [UUID] = []
+    func accept(_ update: QueueUpdate) { lock.withLock {
+        if let id = update.active, current?.active != id { starts.append(id) }
+        current = update
+    } }
     var update: QueueUpdate? { lock.withLock { current } }
+    var startedJobs: [UUID] { lock.withLock { starts } }
 }
 private actor GatedExtractor: MediaExtracting {
     var calls: [URL] = []
@@ -47,7 +52,101 @@ private actor GatedExtractor: MediaExtracting {
     }
     func release() { gate?.resume(); gate = nil }
 }
+private actor PreviewExtractor: MediaExtracting {
+    private let holdAll: Bool
+    private var released: Set<String> = []
+    var calls: [URL] = [], cancelled: Set<String> = []
+    var running = 0, peak = 0
+    init(holdAll: Bool = false) { self.holdAll = holdAll }
+    func release(_ path: String) { released.insert(path) }
+    func inspect(_ url: URL, tools: ToolchainSnapshot, authentication: AuthReference) async throws -> MediaCollection {
+        calls.append(url); running += 1; peak = max(peak, running)
+        defer { running -= 1 }
+        do {
+            while (holdAll || url.path == "/1") && !released.contains(url.path) {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            try await Task.sleep(for: .milliseconds(20))
+        } catch is CancellationError { cancelled.insert(url.path); throw CancellationError() }
+        if url.path == "/1" { throw AppFailure.unsupported("Fixture active job finished") }
+        let item = MediaItem(id: url.lastPathComponent, index: 1, kind: .video, title: "Preview", sourceURL: url,
+                             thumbnail: URL(string: "https://example.invalid/preview.png"), duration: 95,
+                             variants: [.init(id: "1080", width: 1920, height: 1080, videoCodec: "h264", audioCodec: "aac", estimatedBytes: 1_000_000)], hasAudio: true)
+        return MediaCollection(sourceURL: url, id: item.id, title: "Title \(item.id) · lookup \(calls.filter { $0 == url }.count)", site: "Preview fixture", items: [item], completenessVerified: true)
+    }
+}
 @Suite struct QueueIntegrationTests {
+    @Test func waitingMetadataIsConcurrentPersistedAndRefreshedBeforeFIFOExecution() async throws {
+        let root = try tempDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+        let extractor = PreviewExtractor(), tracker = QueueTracker(), runner = ProcessRunner()
+        let store = JobStore(file: root.appendingPathComponent("jobs.json"))
+        let queue = QueueCoordinator(runner: runner, resolver: FixedResolver(snapshot: .init()), extractor: extractor, store: store, stagingRoot: root.appendingPathComponent("staging"), changed: { tracker.accept($0) })
+        let jobs = (1...5).map { JobRecord(sourceURL: URL(string: "https://example.invalid/\($0)")!, preferences: prefs(1080)) }
+        for job in jobs { try await queue.enqueue(job) }
+        for _ in 0..<200 {
+            if tracker.update?.jobs.dropFirst().allSatisfy({ $0.metadataState == .ready }) == true { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let waiting = try #require(tracker.update?.jobs.dropFirst())
+        #expect(waiting.count == 4)
+        #expect(waiting.allSatisfy { $0.stage == .waiting && $0.startedAt == nil && $0.metadataState == .ready })
+        #expect(waiting.allSatisfy { $0.thumbnail != nil && $0.mediaDuration == 95 && $0.estimatedBytes == 1_000_000 })
+        #expect(waiting.allSatisfy { $0.selectionPending == true && $0.children.allSatisfy { $0.stage == .waiting && $0.output == nil } })
+        #expect(tracker.update?.active == jobs[0].id)
+        #expect(await extractor.peak <= 3) // One active inspection and at most two background lookups.
+        #expect(runner.activeCount == 0)
+        let stored = try await store.load()
+        #expect(stored.dropFirst().allSatisfy { $0.metadataState == .ready && $0.mediaDuration == 95 })
+        await extractor.release("/1")
+        for _ in 0..<200 {
+            if tracker.update?.active == nil && tracker.update?.jobs.allSatisfy({ $0.stage == .failed }) == true { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(tracker.startedJobs == jobs.map(\.id))
+        #expect(tracker.update?.jobs.dropFirst().allSatisfy { $0.title.hasSuffix("lookup 2") } == true)
+        await queue.shutdown()
+    }
+
+    @Test func cancelledLookupsFreeSlotsAndShutdownStopsAllMetadataWork() async throws {
+        let root = try tempDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+        let extractor = PreviewExtractor(holdAll: true), tracker = QueueTracker()
+        let queue = QueueCoordinator(runner: ProcessRunner(), resolver: FixedResolver(snapshot: .init()), extractor: extractor, store: JobStore(file: root.appendingPathComponent("jobs.json")), stagingRoot: root.appendingPathComponent("staging"), changed: { tracker.accept($0) })
+        let jobs = (1...4).map { JobRecord(sourceURL: URL(string: "https://example.invalid/\($0)")!, preferences: prefs()) }
+        for job in jobs { try await queue.enqueue(job) }
+        for _ in 0..<200 where await extractor.running < 3 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(Set(await extractor.calls.map(\.path)) == Set(["/1", "/2", "/3"]))
+        await queue.cancel(jobs[1].id)
+        for _ in 0..<200 where await extractor.calls.count < 4 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(await extractor.cancelled.contains("/2"))
+        #expect(await extractor.calls.contains(jobs[3].sourceURL))
+        #expect(tracker.update?.jobs[1].stage == .cancelled)
+        #expect(tracker.update?.jobs[1].metadataState == nil)
+        #expect(tracker.update?.jobs[1].children.isEmpty == true)
+        await queue.shutdown()
+        #expect(await extractor.running == 0)
+        #expect(await extractor.peak <= 3)
+        #expect(tracker.update?.active == nil)
+        #expect(tracker.update?.jobs.allSatisfy { $0.metadataState != .loading } == true)
+    }
+
+    @Test func restoringQueueRestartsInterruptedMetadataLookup() async throws {
+        let root = try tempDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+        let extractor = PreviewExtractor(), tracker = QueueTracker(), store = JobStore(file: root.appendingPathComponent("jobs.json"))
+        var jobs = (1...2).map { JobRecord(sourceURL: URL(string: "https://example.invalid/\($0)")!, preferences: prefs()) }
+        jobs[1].metadataState = .loading
+        try await store.save(jobs)
+        let queue = QueueCoordinator(runner: ProcessRunner(), resolver: FixedResolver(snapshot: .init()), extractor: extractor, store: store, stagingRoot: root.appendingPathComponent("staging"), changed: { tracker.accept($0) })
+        try await queue.restore()
+        for _ in 0..<200 {
+            if tracker.update?.jobs.last?.metadataState == .ready { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(tracker.update?.jobs.last?.metadataState == .ready)
+        #expect(tracker.update?.jobs.last?.stage == .waiting)
+        #expect(tracker.update?.jobs.last?.startedAt == nil)
+        await queue.shutdown()
+    }
+
     @Test func directSubmissionsWaitInFIFOOrderAndCanRetryInspection() async throws {
         let root = try tempDirectory(); defer { try? FileManager.default.removeItem(at: root) }
         let extractor = GatedExtractor(), tracker = QueueTracker(), runner = ProcessRunner()
@@ -57,7 +156,12 @@ private actor GatedExtractor: MediaExtracting {
         try await queue.enqueue(jobs[0])
         for _ in 0..<100 where await extractor.calls.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
         try await queue.enqueue(jobs[1]); try await queue.enqueue(jobs[2])
-        #expect(await extractor.calls == [urls[0]])
+        for _ in 0..<200 {
+            if tracker.update?.jobs.dropFirst().allSatisfy({ $0.metadataState == .unavailable }) == true { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(await extractor.calls.first == urls[0])
+        #expect(Set(await extractor.calls.dropFirst()) == Set(urls.dropFirst()))
         #expect(tracker.update?.jobs.map(\.stage) == [.inspecting, .waiting, .waiting])
         #expect(tracker.update?.jobs.map(\.id) == jobs.map(\.id))
         #expect(tracker.update?.jobs.first?.startedAt != nil)
@@ -68,14 +172,17 @@ private actor GatedExtractor: MediaExtracting {
             if tracker.update?.jobs.allSatisfy({ $0.stage == .failed }) == true && tracker.update?.active == nil { break }
             try await Task.sleep(for: .milliseconds(10))
         }
-        #expect(await extractor.calls == urls)
+        let calls = await extractor.calls
+        #expect(calls.suffix(2) == urls.suffix(2))
+        #expect(tracker.startedJobs == jobs.map(\.id))
         #expect(tracker.update?.jobs.allSatisfy { $0.stage == .failed && $0.selectionPending == true } == true)
         await queue.retry(jobs[0].id)
         for _ in 0..<200 {
-            if await extractor.calls.count == 4 && tracker.update?.active == nil { break }
+            if await extractor.calls.count == calls.count + 1 && tracker.update?.active == nil { break }
             try await Task.sleep(for: .milliseconds(10))
         }
-        #expect(await extractor.calls == urls + [urls[0]])
+        #expect(await extractor.calls.last == urls[0])
+        #expect(await extractor.calls.count == calls.count + 1)
         await queue.shutdown()
     }
 
