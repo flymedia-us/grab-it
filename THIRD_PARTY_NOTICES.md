@@ -2,7 +2,7 @@
 
 ## Original code
 
-Original Swift source code and the small C process-group bridge (`Packages/DownloaderCore/Sources/ProcessBridge`) are copyright © 2026 Fly Media LLC and licensed under the [MIT License](LICENSE). Apple frameworks and the Swift runtime are provided by macOS and the Xcode toolchain under Apple's and the Swift project's terms.
+Original Swift source code and the small C process-group bridge (`Packages/DownloaderCore/Sources/ProcessBridge`) are copyright © 2026 Fly Media LLC and licensed under the [GNU General Public License v3](LICENSE) or later. Fly Media LLC retains sole copyright for dual distribution on the Mac App Store (and potentially iOS). Apple frameworks and the Swift runtime are provided by macOS and the Xcode toolchain under Apple's and the Swift project's terms.
 
 No third-party Swift packages or external media runtimes are bundled in the open-source GitHub edition.
 

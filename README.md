@@ -8,7 +8,7 @@ A fast, native macOS downloader for public video, audio, and photo posts.
 
 Paste or drop a link and Grab It acquires the best available source, converts it into clean editing-ready files (or preserves original codecs), validates the output, and saves it straight to your chosen folder — no accounts, no cookies, no browser extensions.
 
-**[GitHub Releases](https://github.com/flymedia-us/grab-it/releases)** · **Mac App Store (Planned)** · **[MIT License](LICENSE)**
+**[GitHub Releases](https://github.com/flymedia-us/grab-it/releases)** · **Mac App Store (Planned)** · **[GPLv3](LICENSE)**
 
 Requires macOS 15 or later. Runs natively on Apple silicon and Intel.
 
@@ -16,7 +16,7 @@ Requires macOS 15 or later. Runs natively on Apple silicon and Intel.
 
 Grab It is designed around two distribution editions from one codebase:
 
-- **Open Source Edition (GitHub — Free):** This repository is the complete source code under the MIT License. You can read it, modify it, build it yourself, or install direct builds from [GitHub Releases](https://github.com/flymedia-us/grab-it/releases) at no cost. The GitHub edition does not bundle third-party media engines and uses your local Homebrew tools (`yt-dlp`, `ffmpeg`, `gallery-dl`, and `deno`), which Grab It can detect, install, and update from **Settings → Tools**.
+- **Open Source Edition (GitHub — Free):** This repository is the complete source code under the [GNU General Public License v3](LICENSE) or later. You can read it, modify it, build it yourself, or install direct builds from [GitHub Releases](https://github.com/flymedia-us/grab-it/releases) at no cost. The GitHub edition does not bundle third-party media engines and uses your local Homebrew tools (`yt-dlp`, `ffmpeg`, `gallery-dl`, and `deno`), which Grab It can detect, install, and update from **Settings → Tools**.
 - **All-in-One Edition (Mac App Store — Planned, Paid):** We plan to ship a paid, self-contained Mac App Store edition with everything bundled inside the app, zero external tool setup, and automatic updates through the App Store to support continued development. See [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) for the sandbox, dependency-licensing, and App Review gates required before Store launch.
 - **iPhone / iOS (Future):** We are also exploring bringing Grab It to iPhone in the future as a companion app with the same clean, privacy-first workflow.
 
@@ -116,6 +116,8 @@ Use GitHub Issues for bugs and feature requests. Please report security-sensitiv
 
 Copyright © 2026 Fly Media LLC.
 
-Original source code in this repository is licensed under the [MIT License](LICENSE). Bundled platform icons are sourced from Simple Icons under CC0 1.0. External tools used by the GitHub edition remain under their own upstream licenses — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+Grab It is free software under the [GNU General Public License v3](LICENSE) or later. Bundled platform icons are sourced from Simple Icons under CC0 1.0, and external tools used by the GitHub edition remain under their own upstream licenses — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-Fly Media LLC also intends to distribute paid, self-contained editions on the Mac App Store (and potentially iOS) under Apple's standard App Store terms while keeping this repository freely available under MIT.
+Fly Media LLC is the sole copyright holder and also plans to distribute paid, self-contained editions through the Mac App Store (and potentially iOS) under Apple's standard terms. That dual distribution is not a GPL violation: a copyright holder may license its own work on any terms it chooses. The GPLv3 grant remains in force for every copy obtained from this repository.
+
+Contributions must be licensed to Fly Media LLC under terms that permit App Store redistribution — see [`CONTRIBUTING.md`](CONTRIBUTING.md).

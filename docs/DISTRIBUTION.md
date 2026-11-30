@@ -2,7 +2,7 @@
 
 Grab It follows a dual-distribution model similar to Fly Media's [AppleTree](https://github.com/flymedia-us/appletree):
 
-1. **Open Source Edition (GitHub — Free):** Complete MIT-licensed source code and free direct macOS builds using the user's own local Homebrew tools.
+1. **Open Source Edition (GitHub — Free):** Complete GPLv3-licensed source code and free direct macOS builds using the user's own local Homebrew tools.
 2. **All-in-One Edition (Mac App Store — Planned, Paid):** A paid, self-contained macOS app with zero external tool setup and automatic updates via the App Store to fund ongoing development.
 3. **iPhone / iOS Edition (Future):** A potential future iOS version bringing the same privacy-first public-media workflow to iPhone.
 
@@ -11,7 +11,7 @@ Grab It follows a dual-distribution model similar to Fly Media's [AppleTree](htt
 ## 1. Open Source Direct Edition (GitHub — Free)
 
 - **Target & identity:** `GrabIt` target, display name **Grab It**, bundle identifier `us.flymedia.GrabIt`, macOS 15.0 deployment target, universal `arm64` + `x86_64` binary.
-- **License:** Original Swift code and the small `ProcessBridge` C helper are MIT, copyright © 2026 Fly Media LLC.
+- **License:** Original Swift code and the small `ProcessBridge` C helper are licensed under the [GNU General Public License v3](../LICENSE) or later, copyright © 2026 Fly Media LLC. Dual distribution on the App Store relies on Fly Media LLC holding sole copyright plus the contributor license grant in [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 - **No bundled engines:** The GitHub edition intentionally bundles no Homebrew binaries, Python runtimes, `yt-dlp`, `gallery-dl`, `ffmpeg`, or `deno`. Users install and manage external tools locally via Homebrew (or point to custom tool paths in **Settings → Tools**).
 - **Updates:** Direct GitHub builds are downloaded manually (no Sparkle auto-updater or background update feed).
 

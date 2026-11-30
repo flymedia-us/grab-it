@@ -10,21 +10,23 @@ Thanks for your interest in Grab It. Bug reports, clear reproductions, and pull 
 - **Tests:** Run `scripts/test.sh` and `scripts/test-app-ui.sh` after building. New core behavior needs deterministic offline tests using generated local media or loopback HTTP fixtures — never live third-party sites.
 - **Public media only:** Grab It does not support browser-cookie import, session extraction, DRM bypass, or authenticated private downloads. Do not add cookie/login features or commit private URLs, signed CDN links, or credentials to tests or docs.
 
-## Developer Certificate of Origin and distribution
+## Developer Certificate of Origin and license grant
 
-Grab It is developed openly under the [MIT License](LICENSE) on GitHub, and Fly Media LLC also plans to ship paid, self-contained editions on the Mac App Store (and potentially iOS) under Apple's standard distribution terms.
+Grab It is designed to be distributed two ways from one codebase: as GPLv3 source from this repository, and as a planned paid, self-contained binary on the Mac App Store (and potentially iOS). Apple's App Store distribution terms are not compatible with the GPL, so this only works while Fly Media LLC holds the rights to every line of the code. A single contribution that Fly Media LLC cannot relicense would block App Store distribution — forcing us to either withdraw the Store app or revert your work.
 
-By submitting a pull request you agree that:
+To keep both channels open, **by submitting a pull request you agree to the following**:
 
-1. Your contribution is your original work, or you have the right to submit it under the [Developer Certificate of Origin 1.1](https://developercertificate.org/).
-2. Your contribution is provided under the repository's [MIT License](LICENSE), which permits use, modification, and redistribution in both open-source GitHub releases and commercial App Store builds.
-3. You retain copyright in your own contribution.
+1. You certify the contribution is your original work, or that you have the right to submit it under these terms (the [Developer Certificate of Origin 1.1](https://developercertificate.org/)).
+2. You grant Fly Media LLC a perpetual, worldwide, non-exclusive, royalty-free, irrevocable license to use, reproduce, modify, publicly display, sublicense, and distribute your contribution **under any license terms**, including GPLv3 and including proprietary App Store distribution terms.
+3. You retain full copyright in your contribution. This is a license grant, not an assignment — you may continue to use your own work however you wish.
 
-Record your DCO sign-off on commits with `-s`:
+Add a `Signed-off-by` line to your commits to record this:
 
 ```sh
 git commit -s -m "your message"
 ```
+
+If you would rather not grant that license, please open an issue describing the change instead of a pull request — we can implement it independently.
 
 ## Third-party material and licensing
 
