@@ -28,41 +28,12 @@ struct CollectionPickerView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             // Header
-            HStack(alignment: .top, spacing: 10) {
-                PlatformBadge(platform: platform)
-                    .padding(.top, 2)
-                VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top, spacing: 8) {
                     Text(Workspace.displayTitle(entry.collection.title))
                         .font(.headline)
                         .lineLimit(2)
-                    HStack(spacing: 6) {
-                        Text(entry.collection.site)
-                        if entry.collection.items.count > 1 && platform == .instagram {
-                            Text("· Carousel")
-                        }
-                        Text("· \(entry.collection.items.count) \(entry.collection.items.count == 1 ? "item" : "items")")
-                        if !entry.selected.isEmpty {
-                            Text("· ~\(StorageEstimate.formatted(estimatedBytes))")
-                                .help("Approximate source size for selected items. Missing metadata uses a five-minute media budget or 5 MB per photo. Conversion and retained originals can use additional storage.")
-                        }
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 8)
-                HStack(spacing: 6) {
-                    Button {
-                        openURL(entry.collection.sourceURL)
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text("View Online")
-                            Image(systemName: "arrow.up.right")
-                                .font(.caption2.weight(.semibold))
-                        }
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .help("Open the original page in your browser")
+                        .frame(maxWidth: .infinity, alignment: .leading)
 
                     Button {
                         model.dismissInspection(entry.id)
@@ -76,6 +47,36 @@ struct CollectionPickerView: View {
                     .help("Dismiss inspection")
                     .accessibilityLabel("Dismiss inspection")
                 }
+
+                HStack(spacing: 6) {
+                    PlatformBadge(platform: platform)
+                    Text(entry.collection.site)
+                        .fontWeight(.medium)
+                    if entry.collection.items.count > 1 && platform == .instagram {
+                        Text("· Carousel")
+                    }
+                    Text("· \(entry.collection.items.count) \(entry.collection.items.count == 1 ? "item" : "items")")
+                    if !entry.selected.isEmpty {
+                        Text("· ~\(StorageEstimate.formatted(estimatedBytes))")
+                            .help("Approximate source size for selected items. Missing metadata uses a five-minute media budget or 5 MB per photo. Conversion and retained originals can use additional storage.")
+                    }
+                    Spacer(minLength: 8)
+                    Button {
+                        openURL(entry.collection.sourceURL)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text("View Online")
+                            Image(systemName: "arrow.up.right")
+                                .font(.caption2.weight(.semibold))
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .fixedSize()
+                    .help("Open the original page in your browser")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
 
             Divider()

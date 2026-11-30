@@ -102,17 +102,15 @@ struct SettingsView: View {
                         Text("Up to \(String(cap))p").tag(Optional(cap))
                     }
                 }
-                .disabled(model.mode == .audio)
                 .onChange(of: model.resolutionCap) {
                     model.persistSettings()
                 }
 
-                Picker("Default preset", selection: $model.preset) {
+                Picker("Video output preset", selection: $model.preset) {
                     ForEach(OutputPreset.allCases, id: \.self) { preset in
                         Text(preset.rawValue).tag(preset)
                     }
                 }
-                .disabled(model.mode == .audio)
                 .onChange(of: model.preset) {
                     model.persistSettings()
                 }
@@ -121,6 +119,10 @@ struct SettingsView: View {
                     .onChange(of: model.retainOriginals) {
                         model.persistSettings()
                     }
+
+                Text("Compatible for editing saves H.264/AAC MP4. Original quality preserves source codecs in Matroska (MKV). Audio Only exports M4A (AAC) or MP3 at 256 kbps.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section {

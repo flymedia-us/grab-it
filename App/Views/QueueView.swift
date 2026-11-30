@@ -100,34 +100,18 @@ private struct QueueCard: View {
                             .lineLimit(2)
                             .frame(maxWidth: .infinity, alignment: .leading)
 
-                        HStack(spacing: 4) {
+                        if !isActive && job.isTerminal {
                             Button {
-                                openURL(job.sourceURL)
+                                Task { await model.queue.remove(job.id) }
                             } label: {
-                                HStack(spacing: 4) {
-                                    Text("View Online")
-                                    Image(systemName: "arrow.up.right")
-                                        .font(.caption2.weight(.semibold))
-                                }
+                                Image(systemName: "xmark")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 22, height: 22)
                             }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .fixedSize()
-                            .help("Open the original page in your browser")
-
-                            if !isActive && job.isTerminal {
-                                Button {
-                                    Task { await model.queue.remove(job.id) }
-                                } label: {
-                                    Image(systemName: "xmark")
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(.secondary)
-                                        .frame(width: 22, height: 22)
-                                }
-                                .buttonStyle(.plain)
-                                .help("Remove from queue list (keeps exported files)")
-                                .accessibilityLabel("Remove from queue")
-                            }
+                            .buttonStyle(.plain)
+                            .help("Remove from queue list (keeps exported files)")
+                            .accessibilityLabel("Remove from queue")
                         }
                     }
 
@@ -146,13 +130,15 @@ private struct QueueCard: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
-                    // Format summary pill
-                    HStack(spacing: 6) {
+                    Spacer(minLength: 2)
+
+                    // Format summary pills + View Online aligned to bottom of thumbnail
+                    HStack(alignment: .center, spacing: 6) {
                         Text(formatSummary)
                             .font(.caption2.weight(.medium))
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
+                            .padding(.vertical, 3)
                             .background(Color.primary.opacity(0.055), in: Capsule())
 
                         if job.children.count > 1 {
@@ -160,15 +146,31 @@ private struct QueueCard: View {
                                 .font(.caption2.weight(.medium))
                                 .foregroundStyle(completedChildCount == job.children.count ? .green : .secondary)
                                 .padding(.horizontal, 7)
-                                .padding(.vertical, 2)
+                                .padding(.vertical, 3)
                                 .background(
                                     (completedChildCount == job.children.count ? Color.green : Color.primary).opacity(0.08),
                                     in: Capsule()
                                 )
                         }
+
+                        Spacer(minLength: 8)
+
+                        Button {
+                            openURL(job.sourceURL)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text("View Online")
+                                Image(systemName: "arrow.up.right")
+                                    .font(.caption2.weight(.semibold))
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .fixedSize()
+                        .help("Open the original page in your browser")
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: 88, alignment: .topLeading)
             }
 
             // Metadata prefetch state for waiting jobs

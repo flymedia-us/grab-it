@@ -4,15 +4,10 @@ import DownloaderCore
 
 struct IntakeView: View {
     @Bindable var model: AppModel
-    @State private var showAdvanced = false
     @State private var isDropTargeted = false
 
     private var destinationDisplay: String {
         (model.destination.path as NSString).abbreviatingWithTildeInPath
-    }
-
-    private var hasNonDefaultAdvanced: Bool {
-        model.preset != .compatible || model.retainOriginals
     }
 
     var body: some View {
@@ -176,7 +171,7 @@ struct IntakeView: View {
             Divider()
                 .opacity(0.5)
 
-            // Destination folder and Advanced options toggle
+            // Destination folder
             HStack(spacing: 8) {
                 Button {
                     model.revealDestination()
@@ -200,61 +195,6 @@ struct IntakeView: View {
                 .controlSize(.small)
 
                 Spacer(minLength: 8)
-
-                Button {
-                    withAnimation(.easeInOut(duration: 0.18)) {
-                        showAdvanced.toggle()
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        if hasNonDefaultAdvanced {
-                            Circle()
-                                .fill(Color.accentColor)
-                                .frame(width: 6, height: 6)
-                        }
-                        Text("Advanced")
-                            .font(.callout)
-                        Image(systemName: "chevron.right")
-                            .font(.caption2.weight(.semibold))
-                            .rotationEffect(.degrees(showAdvanced ? 90 : 0))
-                    }
-                    .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-            }
-
-            if showAdvanced {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 12) {
-                        Text("Output preset")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                        Picker("Output preset", selection: $model.preset) {
-                            ForEach(OutputPreset.allCases, id: \.self) { preset in
-                                Text(preset.rawValue).tag(preset)
-                            }
-                        }
-                        .labelsHidden()
-                        .frame(maxWidth: 220)
-                        .disabled(model.mode == .audio)
-                        .onChange(of: model.preset) {
-                            model.persistSettings()
-                        }
-                        Spacer()
-                        Toggle("Retain originals in staging", isOn: $model.retainOriginals)
-                            .font(.callout)
-                            .toggleStyle(.checkbox)
-                            .onChange(of: model.retainOriginals) {
-                                model.persistSettings()
-                            }
-                    }
-                    Text("Compatible output uses H.264/AAC MP4. Original quality preserves source codecs in Matroska (MKV). Audio Only exports M4A (AAC) or MP3 at 256 kbps.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .padding(12)
-                .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
         .padding(16)
