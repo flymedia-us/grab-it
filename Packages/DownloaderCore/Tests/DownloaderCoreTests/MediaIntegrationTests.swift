@@ -39,6 +39,45 @@ import Testing
         let plan = try OutputPlanner.plan(p, preferences: prefs(), tools: t)
         #expect(plan.filters.contains("zscale=t=linear:npl=100")); #expect(plan.frameRate == 30)
     }
+    @Test func realMP3AudioPipeline() async throws {
+        let runner = ProcessRunner()
+        let tools = await ToolchainResolver(runner: runner).resolve(.init())
+        guard let ff = tools.tools[.ffmpeg]?.path, tools.tools[.ffprobe] != nil, tools.encoders.contains("libmp3lame") else {
+            Issue.record("FFmpeg with libmp3lame is required for MP3 audio tests.")
+            return
+        }
+        let root = try tempDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("source.mkv")
+        let output = root.appendingPathComponent("output.mp3")
+        _ = try await runner.run(.init(ff, ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=30:duration=2", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "libopus", source.path]), output: nil).checked()
+        let probe = try await MediaProbe(runner: runner).probe(source, tools: tools)
+        let mp3Prefs = OutputPreferences(mode: .audio, audioFormat: .mp3, destination: root)
+        let plan = try OutputPlanner.plan(probe, preferences: mp3Prefs, tools: tools)
+        #expect(plan.video == .omit)
+        #expect(plan.audio == .encode)
+        #expect(plan.fileExtension == "mp3")
+        #expect(plan.audioEncoder == "libmp3lame")
+        try await Transcoder(runner: runner).convert(source, output: output, plan: plan, tools: tools)
+        let valid = try await OutputValidator(runner: runner).media(output, source: probe, plan: plan, preferences: mp3Prefs, tools: tools)
+        #expect(valid.video == nil)
+        #expect(valid.audio?.codec == "mp3")
+        #expect(valid.audio?.mp3Compliant == true)
+        #expect(valid.container.contains("mp3"))
+
+        // Compliant MP3 input should copy without re-encoding.
+        let copyPlan = try OutputPlanner.plan(valid, preferences: mp3Prefs, tools: tools)
+        #expect(copyPlan.audio == .copy)
+        #expect(copyPlan.fileExtension == "mp3")
+
+        // Missing libmp3lame fails with a clear conversion error.
+        let emptyTools = ToolchainSnapshot()
+        #expect(throws: AppFailure.self) { try OutputPlanner.plan(probe, preferences: mp3Prefs, tools: emptyTools) }
+
+        // Legacy OutputPreferences JSON without audioFormat defaults to .m4a.
+        let legacyJSON = #"{"mode":"Audio Only","preset":"Compatible for editing","destination":"file:///tmp","retainOriginals":false,"authentication":{"none":{}}}"#
+        let decoded = try JSONDecoder().decode(OutputPreferences.self, from: Data(legacyJSON.utf8))
+        #expect(decoded.audioFormat == .m4a)
+    }
 }
 
 /// Opt-in only. Keep authorized URLs/cookie references outside the repository and CI.

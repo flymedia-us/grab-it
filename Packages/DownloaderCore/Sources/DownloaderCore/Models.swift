@@ -23,9 +23,11 @@ public enum SourceURL {
         if h == "instagram.com" || h.hasSuffix(".instagram.com") {
             guard ["p", "reel", "reels", "tv"].contains(u.pathComponents.dropFirst().first ?? "") else { throw AppFailure.unsupported("Use an Instagram post or Reel link. Stories and profiles are not supported.") }
         }
-        var components = URLComponents(url: u, resolvingAgainstBaseURL: false)!
+        guard var components = URLComponents(url: u, resolvingAgainstBaseURL: false) else { throw AppFailure.invalidURL }
         components.fragment = nil
-        if instagram(u) || ((h == "x.com" || h == "twitter.com") && u.path.contains("/status/")) || (h.hasSuffix("tiktok.com") && u.path.contains("/video/")) {
+        let isX = h == "x.com" || h.hasSuffix(".x.com") || h == "twitter.com" || h.hasSuffix(".twitter.com")
+        let isTikTok = h == "tiktok.com" || h.hasSuffix(".tiktok.com")
+        if instagram(u) || (isX && u.path.contains("/status/")) || (isTikTok && (u.path.contains("/video/") || u.path.contains("/photo/"))) {
             components.query = nil
         } else {
             let tracking: Set<String> = ["fbclid", "gclid", "dclid", "msclkid", "igsh", "igshid"]
@@ -39,21 +41,83 @@ public enum SourceURL {
             }
             if components.queryItems?.isEmpty == true { components.query = nil }
         }
-        return components.url!
+        guard let normalized = components.url else { throw AppFailure.invalidURL }
+        return normalized
     }
     public static func instagram(_ u: URL) -> Bool { let h = u.host?.lowercased() ?? ""; return h == "instagram.com" || h.hasSuffix(".instagram.com") }
+
+    public enum LinkProfile: Sendable, Equatable {
+        case videoCapable
+        case instagramPost
+        case photoOnly
+    }
+
+    public static func linkProfile(for url: URL) -> LinkProfile {
+        let host = url.host?.lowercased() ?? ""
+        let firstPath = url.pathComponents.dropFirst().first?.lowercased() ?? ""
+        if instagram(url) && firstPath == "p" {
+            return .instagramPost
+        }
+        if (host == "tiktok.com" || host.hasSuffix(".tiktok.com")) && url.path.lowercased().contains("/photo/") {
+            return .photoOnly
+        }
+        return .videoCapable
+    }
 }
 public enum OutputMode: String, Codable, Sendable, CaseIterable { case video = "Video", audio = "Audio Only" }
 public enum OutputPreset: String, Codable, Sendable, CaseIterable { case compatible = "Compatible for editing", original = "Original quality" }
+public enum AudioFormat: String, Codable, Sendable, CaseIterable {
+    case m4a = "M4A"
+    case mp3 = "MP3"
+    public var displayName: String {
+        switch self {
+        case .m4a: "M4A (AAC)"
+        case .mp3: "MP3"
+        }
+    }
+}
 public enum AuthReference: Codable, Sendable, Equatable { case none, browser(String), cookies(URL) }
 public struct OutputPreferences: Codable, Sendable, Equatable {
     public let mode: OutputMode
     public let preset: OutputPreset
+    public let audioFormat: AudioFormat
     public let resolutionCap: Int?
     public let destination: URL
     public let retainOriginals: Bool
     public let authentication: AuthReference
-    public init(mode: OutputMode = .video, preset: OutputPreset = .compatible, resolutionCap: Int? = nil, destination: URL, retainOriginals: Bool = false, authentication: AuthReference = .none) { self.mode = mode; self.preset = preset; self.resolutionCap = resolutionCap; self.destination = destination; self.retainOriginals = retainOriginals; self.authentication = authentication }
+
+    public init(
+        mode: OutputMode = .video,
+        preset: OutputPreset = .compatible,
+        audioFormat: AudioFormat = .m4a,
+        resolutionCap: Int? = nil,
+        destination: URL,
+        retainOriginals: Bool = false,
+        authentication: AuthReference = .none
+    ) {
+        self.mode = mode
+        self.preset = preset
+        self.audioFormat = audioFormat
+        self.resolutionCap = resolutionCap
+        self.destination = destination
+        self.retainOriginals = retainOriginals
+        self.authentication = authentication
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case mode, preset, audioFormat, resolutionCap, destination, retainOriginals, authentication
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        mode = try c.decode(OutputMode.self, forKey: .mode)
+        preset = try c.decode(OutputPreset.self, forKey: .preset)
+        audioFormat = try c.decodeIfPresent(AudioFormat.self, forKey: .audioFormat) ?? .m4a
+        resolutionCap = try c.decodeIfPresent(Int.self, forKey: .resolutionCap)
+        destination = try c.decode(URL.self, forKey: .destination)
+        retainOriginals = try c.decode(Bool.self, forKey: .retainOriginals)
+        authentication = try c.decode(AuthReference.self, forKey: .authentication)
+    }
 }
 public enum MediaKind: String, Codable, Sendable { case image, video, audio, unknown = "media" }
 public struct MediaVariant: Codable, Sendable, Equatable {
@@ -165,5 +229,14 @@ public struct JobRecord: Codable, Sendable, Identifiable {
         }
         let total = durations.reduce(0, +)
         return durations.isEmpty || !total.isFinite || total >= 1_000_000_000 ? nil : total
+    }
+    public var isTerminal: Bool {
+        [.completed, .failed, .cancelled, .partial, .interrupted].contains(stage)
+    }
+    public var hasRetainedSources: Bool {
+        children.contains { $0.retainedSource != nil }
+    }
+    public var activeChildOrdinal: Int? {
+        children.firstIndex { [.downloading, .merging, .converting, .checking, .saving].contains($0.stage) }.map { $0 + 1 }
     }
 }

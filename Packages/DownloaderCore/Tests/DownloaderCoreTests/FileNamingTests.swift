@@ -29,6 +29,10 @@ import Testing
         #expect(name.hasSuffix("]-100.mp4"))
         #expect(!name.contains("/"))
         #expect(Workspace.outputFilename(title: "Example", sourceID: "post", index: 1, extension: "").hasSuffix(".bin"))
+        let single = Workspace.outputFilename(title: "Example Video", sourceID: "abc123", index: nil, extension: "mp4")
+        #expect(single == "Example Video [abc123].mp4")
+        let multi = Workspace.outputFilename(title: "Example Album", sourceID: "abc123", index: 1, extension: "jpg")
+        #expect(multi == "Example Album [abc123]-01.jpg")
     }
 
     @Test func finalizerSanitizesTheActualExportName() async throws {

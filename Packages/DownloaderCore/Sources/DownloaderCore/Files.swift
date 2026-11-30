@@ -56,9 +56,9 @@ public enum Workspace {
         let ext = String(text.lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }.prefix(10))
         return ext.isEmpty ? "bin" : ext
     }
-    public static func outputFilename(title: String, sourceID: String, index: Int, extension ext: String) -> String {
+    public static func outputFilename(title: String, sourceID: String, index: Int?, extension ext: String) -> String {
         let identity = safeName(sourceID, characterLimit: 24, byteLimit: 48)
-        let suffix = " [\(identity)]-\(String(format: "%02d", index))"
+        let suffix = index.map { " [\(identity)]-\(String(format: "%02d", $0))" } ?? " [\(identity)]"
         let title = safeName(title, characterLimit: 100 - suffix.count, byteLimit: 180 - suffix.utf8.count)
         return "\(title)\(suffix).\(safeExtension(ext))"
     }
@@ -87,9 +87,21 @@ public struct OutputValidator: Sendable {
         } else if result.video != nil { throw AppFailure.validation("Audio output unexpectedly contains video.") }
         if source.audio != nil {
             guard let a = result.audio else { throw AppFailure.validation("Source audio is missing from output.") }
-            if plan.compatible && !a.audioCompliant { throw AppFailure.validation("Output audio is not compatible AAC-LC.") }
+            if plan.compatible {
+                if plan.fileExtension == "mp3" {
+                    guard a.mp3Compliant else { throw AppFailure.validation("Output audio is not compatible MP3.") }
+                } else {
+                    guard a.audioCompliant else { throw AppFailure.validation("Output audio is not compatible AAC-LC.") }
+                }
+            }
         } else if result.audio != nil { throw AppFailure.validation("Silent source unexpectedly acquired an audio track.") }
-        if plan.compatible && !result.container.contains("mp4") { throw AppFailure.validation("Output container is not MP4/M4A.") }
+        if plan.compatible {
+            if plan.fileExtension == "mp3" {
+                guard result.container.contains("mp3") else { throw AppFailure.validation("Output container is not MP3.") }
+            } else {
+                guard result.container.contains("mp4") else { throw AppFailure.validation("Output container is not MP4/M4A.") }
+            }
+        }
         // Decode every packet: ffprobe alone accepts some truncated files.
         _ = try await runner.run(.init(try tools.require(.ffmpeg), ["-nostdin", "-v", "error", "-xerror", "-i", file.path, "-map", "0:v?", "-map", "0:a?", "-f", "null", "-"], environment: tools.environment), output: nil).checked()
         return result

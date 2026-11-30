@@ -43,7 +43,15 @@ import DownloaderCore
         defaults.set("Unknown", forKey: "colorMode")
         precondition(AppModel(defaults: defaults).colorMode == .system)
         model.colorMode = .system
-        print("PASS: System is the default; Light, Dark, and System persist and reload correctly.")
+        precondition(model.audioFormat == .m4a)
+        for format in AudioFormat.allCases {
+            model.audioFormat = format; model.persistSettings()
+            precondition(AppModel(defaults: defaults).audioFormat == format)
+        }
+        defaults.set("Unknown", forKey: "audioFormat")
+        precondition(AppModel(defaults: defaults).audioFormat == .m4a)
+        model.audioFormat = .m4a
+        print("PASS: System is the default; Light, Dark, and System plus M4A/MP3 audio formats persist and reload correctly.")
         let first = inspection("First"), middle = inspection("Middle"), last = inspection("Last")
         model.inspections = [first, middle, last]
         let firstBinding = Bindable(first).projectedValue.selected
@@ -65,6 +73,38 @@ import DownloaderCore
         precondition(model.inspections.isEmpty)
         precondition(lastBinding.wrappedValue == ["Last"])
         print("PASS: dismiss middle, first, last, and repeated dismissal; removed-row bindings remain safe.")
+
+        // Reflexive Video/Audio toggle checks
+        model.input = ""
+        precondition(model.intakeControlsMode == .idle && !model.showsOutputModeToggle)
+        model.input = "https://instagram.com/p/C123456/"
+        precondition(model.intakeControlsMode == .instagramPost && !model.showsOutputModeToggle)
+        model.mode = .audio
+        precondition(model.effectivePreferences(for: URL(string: "https://instagram.com/p/C123456/")!).mode == .video)
+        model.input = "https://instagram.com/reel/C123456/"
+        precondition(model.intakeControlsMode == .videoCapable && model.showsOutputModeToggle)
+        model.input = "https://youtube.com/watch?v=abc123"
+        precondition(model.intakeControlsMode == .videoCapable && model.showsOutputModeToggle)
+        model.input = "https://www.tiktok.com/@creator/photo/123"
+        precondition(model.intakeControlsMode == .photoOnly && !model.showsOutputModeToggle)
+        // Photo-only inspected collection hides toggle and stays eligible even if default mode is Audio Only.
+        let photoURL = URL(string: "https://instagram.com/p/photoOnly/")!
+        let photoItem = MediaItem(id: "img1", index: 1, kind: .image, title: "Photo", sourceURL: photoURL, hasAudio: false)
+        let photoCollection = MediaCollection(sourceURL: photoURL, id: "photoOnly", title: "Photo", site: "Instagram", items: [photoItem], completenessVerified: true)
+        model.input = photoURL.absoluteString
+        model.inspections = [Inspection(collection: photoCollection, selected: ["img1"])]
+        precondition(model.intakeControlsMode == .photoOnly && !model.showsOutputModeToggle)
+        precondition(model.eligible(photoItem, in: photoCollection))
+        // Inspected Instagram /p/ post containing a video reveals the Video/Audio toggle.
+        let igVideoURL = URL(string: "https://instagram.com/p/hasVideo/")!
+        let igVideo = inspection("Reel in Post", source: igVideoURL)
+        model.input = igVideoURL.absoluteString
+        model.inspections = [igVideo]
+        precondition(model.intakeControlsMode == .videoCapable && model.showsOutputModeToggle)
+        model.inspections = []
+        model.input = ""
+        model.mode = .video
+        print("PASS: Reflexive Video/Audio toggle hides for idle, Instagram /p/ posts, and photo-only media, and reveals for video content.")
 
         guard CommandLine.arguments.contains("--ui") || CommandLine.arguments.count == 1 else { return }
         let app = NSApplication.shared

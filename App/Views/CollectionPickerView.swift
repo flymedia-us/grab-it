@@ -1,55 +1,212 @@
 import SwiftUI
 import DownloaderCore
+
 struct CollectionPickerView: View {
     @Environment(\.openURL) private var openURL
     @Bindable var entry: Inspection
     @Bindable var model: AppModel
-    var estimatedBytes: Int64 {
-        entry.collection.items.filter { entry.selected.contains($0.id) }.reduce(0) { $0 + StorageEstimate.bytes(for: $1, preferences: model.preferences) }
+
+    private var platform: SourcePlatform {
+        SourcePlatform.identify(entry.collection.sourceURL, site: entry.collection.site)
     }
+
+    private var eligibleIDs: Set<String> {
+        Set(entry.collection.items.filter { model.eligible($0, in: entry.collection) }.map(\.id))
+    }
+
+    private var allEligibleSelected: Bool {
+        !eligibleIDs.isEmpty && eligibleIDs.isSubset(of: entry.selected)
+    }
+
+    var estimatedBytes: Int64 {
+        let prefs = model.effectivePreferences(for: entry.collection)
+        return entry.collection.items
+            .filter { entry.selected.contains($0.id) }
+            .reduce(0) { $0 + StorageEstimate.bytes(for: $1, preferences: prefs) }
+    }
+
     var body: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top) {
-                    PlatformBadge(platform: SourcePlatform.identify(entry.collection.sourceURL, site: entry.collection.site))
-                    Text(Workspace.displayTitle(entry.collection.title)).font(.headline).lineLimit(2)
-                    Spacer()
-                    Button("View Source") { openURL(entry.collection.sourceURL) }
-                        .buttonStyle(.bordered).controlSize(.regular)
-                        .help("Open the original source in your browser")
-                }
-                Text("\(entry.collection.site)\(entry.collection.items.count > 1 && SourcePlatform.identify(entry.collection.sourceURL, site: entry.collection.site) == .instagram ? " · Carousel" : "") · \(entry.collection.items.count) item(s)").font(.caption).foregroundStyle(.secondary)
-                Text("Estimated download: ~\(StorageEstimate.formatted(estimatedBytes))").font(.caption).foregroundStyle(.secondary)
-                    .help("Approximate source size for selected items. Missing metadata uses a five-minute media budget or 5 MB per photo. Conversion and retained originals can use additional storage.")
-                ForEach(entry.collection.items) { item in
-                    HStack(spacing: 10) {
-                        Toggle(isOn: Binding(get: { entry.selected.contains(item.id) }, set: { if $0 { entry.selected.insert(item.id) } else { entry.selected.remove(item.id) } })) { Text("\(item.index). \(item.kind.rawValue.capitalized)") }.disabled(!model.eligible(item))
-                        MediaPreviewView(url: item.thumbnail, kind: item.kind)
-                        Spacer()
-                        if let duration = item.duration, duration.isFinite, duration > 0, duration < 1_000_000_000, item.kind != .image {
-                            Text(Duration.seconds(duration).formatted(.time(pattern: duration >= 3600 ? .hourMinuteSecond : .minuteSecond))).font(.caption).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 12) {
+            // Header
+            HStack(alignment: .top, spacing: 10) {
+                PlatformBadge(platform: platform)
+                    .padding(.top, 2)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(Workspace.displayTitle(entry.collection.title))
+                        .font(.headline)
+                        .lineLimit(2)
+                    HStack(spacing: 6) {
+                        Text(entry.collection.site)
+                        if entry.collection.items.count > 1 && platform == .instagram {
+                            Text("· Carousel")
                         }
-                        if model.mode == .video && item.hasAudio == false && item.kind != .image { Text("Source has no audio").font(.caption).foregroundStyle(.secondary) }
-                        if !model.eligible(item) { Text("No audio").font(.caption).foregroundStyle(.secondary) }
-                        else if let choice = try? SourcePlanner.choose(item, preferences: .init(mode: model.mode, preset: model.preset, resolutionCap: model.resolutionCap, destination: model.destination)), item.kind != .image {
-                            VStack(alignment: .trailing) {
-                                if let res = choice.expectedResolution { Text("\(String(res))p source").font(.caption) }
-                                if choice.needsDownscale { Text("Downscale required").font(.caption).foregroundStyle(.secondary) }
-                                else if model.preset == .compatible && item.variants.last?.videoCodec?.hasPrefix("avc") != true { Text("Conversion may be required").font(.caption).foregroundStyle(.secondary) }
-                            }
+                        Text("· \(entry.collection.items.count) \(entry.collection.items.count == 1 ? "item" : "items")")
+                        if !entry.selected.isEmpty {
+                            Text("· ~\(StorageEstimate.formatted(estimatedBytes))")
+                                .help("Approximate source size for selected items. Missing metadata uses a five-minute media budget or 5 MB per photo. Conversion and retained originals can use additional storage.")
                         }
                     }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
-                if !entry.collection.completenessVerified { Text("Incomplete extraction — downloading is disabled.").foregroundStyle(.red).font(.caption) }
-                HStack {
-                    Button("Select All") { entry.selected = Set(entry.collection.items.filter { model.eligible($0) }.map(\.id)) }
-                    Button("Dismiss") { model.dismissInspection(entry.id) }
-                    Spacer()
-                    Button(model.actionTitle) { Task { await model.enqueue(entry.id) } }.buttonStyle(.borderedProminent).disabled(entry.selected.isEmpty || !entry.collection.completenessVerified || model.installing || model.submitting)
-                        .help("Download the selected items using the current output settings")
+                Spacer(minLength: 8)
+                HStack(spacing: 6) {
+                    Button("View Source") {
+                        openURL(entry.collection.sourceURL)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("Open the original source in your browser")
+
+                    Button {
+                        model.dismissInspection(entry.id)
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 22, height: 22)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Dismiss inspection")
+                    .accessibilityLabel("Dismiss inspection")
                 }
-                if entry.collection.items.contains(where: { $0.kind == .image }) && model.mode == .video { Text("Selected photos will be saved as image files.").font(.caption).foregroundStyle(.secondary) }
-            }.padding(4)
+            }
+
+            Divider()
+                .opacity(0.5)
+
+            // Item rows
+            VStack(spacing: 8) {
+                ForEach(entry.collection.items) { item in
+                    itemRow(item)
+                }
+            }
+
+            if !entry.collection.completenessVerified {
+                Label("Incomplete extraction — downloading is disabled.", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.red)
+                    .font(.caption)
+            }
+
+            if entry.collection.items.contains(where: { $0.kind == .image }) && model.mode == .video {
+                Text("Selected photos will be saved as original image files.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            // Footer actions
+            HStack(spacing: 8) {
+                Button(allEligibleSelected ? "Deselect All" : "Select All") {
+                    entry.selected = allEligibleSelected ? [] : eligibleIDs
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.regular)
+                .disabled(eligibleIDs.isEmpty)
+
+                Button("Dismiss") {
+                    model.dismissInspection(entry.id)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.regular)
+
+                Spacer()
+
+                Button {
+                    Task { await model.enqueue(entry.id) }
+                } label: {
+                    let countLabel = entry.collection.items.count > 1 ? " (\(entry.selected.count))" : ""
+                    Label("\(model.actionTitle)\(countLabel)", systemImage: model.hasQueuedWork ? "plus.circle.fill" : "arrow.down.circle.fill")
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.regular)
+                .disabled(entry.selected.isEmpty || !entry.collection.completenessVerified || model.installing || model.submitting)
+                .help("Download the selected items using the current output settings")
+            }
         }
+        .padding(14)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.accentColor.opacity(0.25), lineWidth: 1)
+        )
+    }
+
+    @ViewBuilder
+    private func itemRow(_ item: MediaItem) -> some View {
+        let isEligible = model.eligible(item, in: entry.collection)
+        let isSelected = entry.selected.contains(item.id)
+        let effectivePrefs = model.effectivePreferences(for: entry.collection)
+        HStack(spacing: 10) {
+            Toggle(
+                isOn: Binding(
+                    get: { entry.selected.contains(item.id) },
+                    set: { checked in
+                        if checked { entry.selected.insert(item.id) }
+                        else { entry.selected.remove(item.id) }
+                    }
+                )
+            ) {
+                EmptyView()
+            }
+            .toggleStyle(.checkbox)
+            .labelsHidden()
+            .disabled(!isEligible)
+
+            MediaPreviewView(url: item.thumbnail, kind: item.kind, width: 56, height: 56)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("\(item.index). \(item.kind.rawValue.capitalized)")
+                    .font(.callout.weight(.medium))
+                HStack(spacing: 8) {
+                    if let duration = item.duration, duration.isFinite, duration > 0, duration < 1_000_000_000, item.kind != .image {
+                        Label(
+                            Duration.seconds(duration).formatted(.time(pattern: duration >= 3600 ? .hourMinuteSecond : .minuteSecond)),
+                            systemImage: "clock"
+                        )
+                    }
+                    if model.mode == .video && item.hasAudio == false && item.kind != .image {
+                        Text("No audio track")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+
+            Spacer(minLength: 8)
+
+            if !isEligible {
+                Text("No audio")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color.primary.opacity(0.05), in: Capsule())
+            } else if let choice = try? SourcePlanner.choose(
+                item,
+                preferences: effectivePrefs
+            ), item.kind != .image {
+                VStack(alignment: .trailing, spacing: 2) {
+                    if let res = choice.expectedResolution, res > 0 {
+                        Text("\(String(res))p source")
+                            .font(.caption.weight(.medium))
+                    }
+                    if choice.needsDownscale {
+                        Text("Downscale required")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    } else if model.preset == .compatible && item.variants.last?.videoCodec?.hasPrefix("avc") != true {
+                        Text("Conversion may be required")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .padding(8)
+        .background(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(isSelected ? Color.accentColor.opacity(0.06) : Color.primary.opacity(0.025))
+        )
+        .opacity(isEligible ? 1 : 0.6)
     }
 }

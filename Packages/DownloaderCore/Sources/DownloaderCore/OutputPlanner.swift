@@ -42,6 +42,7 @@ public struct MediaStream: Codable, Sendable, Equatable {
     public var hdr: Bool { ["smpte2084", "arib-std-b67"].contains(colorTransfer ?? "") }
     public var vfr: Bool { if let measuredVFR { return measuredVFR }; if let f = frameRate, let a = averageRate { return abs(f-a) > 0.01 }; return false }
     public var audioCompliant: Bool { codec == "aac" && profile == "LC" && [44100,48000].contains(sampleRate ?? 0) && (channels ?? 0) <= 2 }
+    public var mp3Compliant: Bool { codec == "mp3" && [44100,48000].contains(sampleRate ?? 0) && (channels ?? 0) <= 2 }
     public var videoCompliant: Bool { codec == "h264" && pixelFormat == "yuv420p" && !hdr && !dolbyVision && !vfr && (width ?? 1) % 2 == 0 && (height ?? 1) % 2 == 0 }
 }
 public struct ProbeResult: Codable, Sendable {
@@ -108,6 +109,7 @@ public struct ConversionPlan: Sendable, Equatable {
     public let fileExtension: String
     public let compatible: Bool
     public let encoder: String?
+    public let audioEncoder: String?
     public var requiresEncoding: Bool { video == .encode || audio == .encode }
     public func arguments(input: URL, output: URL, softwareFallback: Bool = false) -> [String] {
         var args = ["-hide_banner", "-nostdin", "-v", "error", "-y", "-i", input.path, "-map_metadata", "-1", "-map_chapters", "-1"]
@@ -122,7 +124,17 @@ public struct ConversionPlan: Sendable, Equatable {
                 if compatible { args += ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"] }
             }
         } else { args += ["-vn"] }
-        if audio != .omit { args += ["-map", "0:a:0", "-c:a", audio == .copy ? "copy" : "aac"]; if audio == .encode { args += ["-profile:a", "aac_low", "-b:a", "256k", "-ar", "48000", "-ac", "2"] } }
+        if audio != .omit {
+            let selectedAudioEncoder = audioEncoder ?? (fileExtension == "mp3" ? "libmp3lame" : "aac")
+            args += ["-map", "0:a:0", "-c:a", audio == .copy ? "copy" : selectedAudioEncoder]
+            if audio == .encode {
+                if selectedAudioEncoder == "libmp3lame" {
+                    args += ["-b:a", "256k", "-ar", "48000", "-ac", "2"]
+                } else {
+                    args += ["-profile:a", "aac_low", "-b:a", "256k", "-ar", "48000", "-ac", "2"]
+                }
+            }
+        }
         else { args += ["-an"] }
         if ["mp4", "m4a"].contains(fileExtension) { args += ["-movflags", "+faststart"] }
         return args + ["-progress", "pipe:1", "-nostats", output.path]
@@ -133,12 +145,21 @@ public enum OutputPlanner {
         let v = probe.video, a = probe.audio
         if preferences.mode == .audio {
             guard let a else { throw AppFailure.unsupported("This item has no audio.") }
-            return ConversionPlan(video: .omit, audio: a.audioCompliant ? .copy : .encode, filters: [], frameRate: nil, fileExtension: "m4a", compatible: true, encoder: nil)
+            if preferences.audioFormat == .mp3 {
+                if a.mp3Compliant {
+                    return ConversionPlan(video: .omit, audio: .copy, filters: [], frameRate: nil, fileExtension: "mp3", compatible: true, encoder: nil, audioEncoder: nil)
+                }
+                guard tools.encoders.contains("libmp3lame") else {
+                    throw AppFailure.conversion("MP3 encoding requires FFmpeg with libmp3lame. Choose M4A or install a compatible FFmpeg.")
+                }
+                return ConversionPlan(video: .omit, audio: .encode, filters: [], frameRate: nil, fileExtension: "mp3", compatible: true, encoder: nil, audioEncoder: "libmp3lame")
+            }
+            return ConversionPlan(video: .omit, audio: a.audioCompliant ? .copy : .encode, filters: [], frameRate: nil, fileExtension: "m4a", compatible: true, encoder: nil, audioEncoder: "aac")
         }
         guard let v else { throw AppFailure.validation("No video stream was downloaded.") }
         if preferences.preset == .original {
             guard preferences.resolutionCap.map({ min(v.width ?? 0, v.height ?? 0) <= $0 }) ?? true else { throw AppFailure.conversion("Original quality cannot downscale. Choose Compatible for editing to apply this cap.") }
-            return ConversionPlan(video: .copy, audio: a == nil ? .omit : .copy, filters: [], frameRate: nil, fileExtension: "mkv", compatible: false, encoder: nil)
+            return ConversionPlan(video: .copy, audio: a == nil ? .omit : .copy, filters: [], frameRate: nil, fileExtension: "mkv", compatible: false, encoder: nil, audioEncoder: nil)
         }
         if v.dolbyVision { throw AppFailure.conversion("Dolby Vision conversion is not yet validated. Keep Original or use an SDR source.") }
         var filters: [String] = []
@@ -154,7 +175,7 @@ public enum OutputPlanner {
         let encode = !v.videoCompliant || downscale
         let encoder = tools.videoToolboxVerified ? "h264_videotoolbox" : tools.encoders.contains("libx264") ? "libx264" : nil
         if encode && encoder == nil { throw AppFailure.conversion("No validated H.264 encoder. Install a compatible FFmpeg and retry conversion.") }
-        return ConversionPlan(video: encode ? .encode : .copy, audio: a == nil ? .omit : a!.audioCompliant ? .copy : .encode, filters: filters, frameRate: v.vfr ? (v.frameRate ?? v.averageRate) : nil, fileExtension: "mp4", compatible: true, encoder: encoder)
+        return ConversionPlan(video: encode ? .encode : .copy, audio: a == nil ? .omit : a!.audioCompliant ? .copy : .encode, filters: filters, frameRate: v.vfr ? (v.frameRate ?? v.averageRate) : nil, fileExtension: "mp4", compatible: true, encoder: encoder, audioEncoder: "aac")
     }
 }
 public protocol Transcoding: Sendable { func convert(_ input: URL, output: URL, plan: ConversionPlan, tools: ToolchainSnapshot, progress: ProcessOutput?) async throws }

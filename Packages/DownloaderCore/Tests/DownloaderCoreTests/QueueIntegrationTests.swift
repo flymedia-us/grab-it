@@ -263,4 +263,35 @@ private actor PreviewExtractor: MediaExtracting {
         #expect(tracker.update?.jobs.first?.children.allSatisfy { $0.manifest != nil } == true)
         await queue.shutdown(); #expect(real.activeCount == 0)
     }
+
+    @Test func clearFinishedAndRemoveAreSafeWhileActiveJobRuns() async throws {
+        let root = try tempDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+        let extractor = PreviewExtractor(holdAll: true), tracker = QueueTracker()
+        let store = JobStore(file: root.appendingPathComponent("jobs.json"))
+        var completed = JobRecord(sourceURL: URL(string: "https://example.invalid/done")!, preferences: prefs())
+        completed.stage = .completed
+        var failed = JobRecord(sourceURL: URL(string: "https://example.invalid/failed")!, preferences: prefs())
+        failed.stage = .failed
+        try await store.save([completed, failed])
+
+        let queue = QueueCoordinator(runner: ProcessRunner(), resolver: FixedResolver(snapshot: .init()), extractor: extractor, store: store, stagingRoot: root.appendingPathComponent("staging"), changed: { tracker.accept($0) })
+        try await queue.restore()
+        let running = JobRecord(sourceURL: URL(string: "https://example.invalid/1")!, preferences: prefs())
+        try await queue.enqueue(running)
+        for _ in 0..<200 where tracker.update?.active != running.id { try await Task.sleep(for: .milliseconds(10)) }
+
+        // Remove individual finished job before the active job, then clear remaining finished jobs while active job is running.
+        await queue.remove(completed.id)
+        #expect(tracker.update?.jobs.map(\.id) == [failed.id, running.id])
+        await queue.clearFinished()
+        #expect(tracker.update?.jobs.map(\.id) == [running.id])
+        #expect(tracker.update?.active == running.id)
+
+        // Release active job and verify it completes its transition cleanly without index-out-of-bounds.
+        await extractor.release("/1")
+        for _ in 0..<200 where tracker.update?.active != nil { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(tracker.update?.jobs.map(\.id) == [running.id])
+        #expect(tracker.update?.jobs.first?.stage == .failed)
+        await queue.shutdown()
+    }
 }

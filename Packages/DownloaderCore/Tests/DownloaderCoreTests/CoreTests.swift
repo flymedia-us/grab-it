@@ -37,6 +37,14 @@ private final class Capture: @unchecked Sendable {
         #expect(throws: AppFailure.self) { try SourceURL.validated("file:///tmp/example.mp4") }
         #expect(throws: AppFailure.self) { try SourceURL.validated("https://youtube.com/playlist?list=test") }
         #expect(throws: AppFailure.self) { try SourceURL.validated("https://instagram.com/person/") }
+        #expect(try SourceURL.validated("https://www.x.com/user/status/123?s=20&t=abc").query == nil)
+        #expect(try SourceURL.validated("https://mobile.twitter.com/user/status/123?ref=1").query == nil)
+        #expect(try SourceURL.validated("https://www.tiktok.com/@user/photo/123?is_from_webapp=1").query == nil)
+        #expect(try SourceURL.linkProfile(for: SourceURL.validated("https://youtube.com/watch?v=abc")) == .videoCapable)
+        #expect(try SourceURL.linkProfile(for: SourceURL.validated("https://instagram.com/reel/abc/")) == .videoCapable)
+        #expect(try SourceURL.linkProfile(for: SourceURL.validated("https://instagram.com/p/abc/")) == .instagramPost)
+        #expect(try SourceURL.linkProfile(for: SourceURL.validated("https://www.tiktok.com/@user/photo/123")) == .photoOnly)
+        #expect(try SourceURL.linkProfile(for: SourceURL.validated("https://www.tiktok.com/@user/video/123")) == .videoCapable)
         #expect(Workspace.safeName("../../雪\n/title") == "_.._雪__title")
         let root = try tempDirectory(); defer { try? FileManager.default.removeItem(at: root) }
         let link = root.appendingPathComponent("escape")
