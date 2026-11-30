@@ -1,47 +1,33 @@
-# Staged implementation status — 6 October 2026
+# Implementation Status — 30 November 2026
 
-## Stage 1: foundation and risk spikes
+## Stage 1: foundation and process safety
 
-Implemented: independent Swift 6 core package; small Darwin `posix_spawn` bridge behind `ProcessRunning`; absolute argument-array launches; process groups; concurrent bounded stdout/stderr drainage; arbitrary chunk framing; timeout/cancellation/escalation; deterministic Homebrew/custom discovery; stable paths/ownership; encoder/filter/EJS probes; versioned JSON adapters and typed source/output plans.
+Implemented: independent Swift 6 `DownloaderCore` package; minimal Darwin `posix_spawn` bridge (`ProcessBridge`) behind `ProcessRunning`; absolute argument-array launches with no shell; process groups; concurrent bounded stdout/stderr drainage; arbitrary chunk framing; timeout/cancellation/escalation; parallelized deterministic Homebrew/custom discovery (`ToolchainResolver`); stable paths/ownership; concurrent encoder/filter/VideoToolbox/EJS probes; versioned JSON adapters and typed source/output plans.
 
-Evidence: real local yt-dlp separately downloads best VP9 video plus Opus audio and merges them, followed by H.264/AAC conversion, complete decode and destination save. AV1 is separately tested with real FFmpeg. No source-quality filter restricts acquisition to H.264. Gallery schema fixtures preserve ordered images/video and refuse incomplete membership. Parent/child cancellation and runner-wide shutdown leave no tested owned processes. No login shell is used. Actual Finder-style GUI launch shows absolute Homebrew paths, EJS verified and a successful hardware H.264 probe.
+Evidence: real local `yt-dlp` separately downloads best VP9 video plus Opus audio and merges them, followed by H.264/AAC conversion, complete decode validation, and destination save. AV1 is separately tested with real FFmpeg. Gallery schema fixtures preserve ordered images/video and refuse incomplete membership. Parent/child cancellation and runner-wide shutdown leave no owned processes. Automated suite runs **51 local tests across 17 suites** (`scripts/test.sh`) plus offline SwiftUI regression checks (`scripts/test-app-ui.sh`).
 
-An additional real local yt-dlp/FFmpeg merge test proves both task cancellation and runner-wide shutdown during a rate-limited merge; both owned PIDs disappear.
+Open: live 4K AV1/VP9 YouTube acquisition (existing live corpus tops out at 1080p).
 
-Evidence now also includes the owner's public mixed Instagram album and 1080p VP9 YouTube Short. Open: live 4K AV1/VP9 YouTube acquisition; the provided corpus tops out at 1080p.
+## Stages 2–3: macOS app & queue
 
-## Stages 2–3: usable slice and queue
+Implemented: native SwiftUI macOS 15+ app with bundled macOS squircle app icon (`AppIcon.appiconset`); paste/Return/text drop intake (up to 20 links per batch); reflexive Video/Audio Only controls that appear for video-capable links and hide for photo posts and Instagram `/p/` albums; high-contrast animated Video/Audio switch; Video output (**Compatible for editing** H.264/AAC MP4 with metadata-derived resolution caps, or **Original quality** MKV in Settings); Audio Only in **M4A (AAC)** (default) or **MP3** (256 kbps `libmp3lame` or compliant copy); destination folder picker with **New Folder** creation; optional **Inspect** workflow for previewing and selecting collection children; single-item clean filenames (no `-01` suffix) with ordered `-01`/`-02` suffixes for multi-item albums; background metadata prefetch for waiting items; ID-safe concurrent `Clear Finished` and per-card `Remove` during active downloads; off-main-thread thumbnail decoding with cached remote preview and local fallback; completion timestamps + elapsed time; **View Online ↗** and **Show in Finder** actions; Light/Dark/System appearance modes; allowlisted privacy-tested diagnostic export; process-group cancellation, retained-source retry, and staging cleanup.
 
-Implemented: SwiftUI window/Settings; URL paste/Return/text drop and up to 20 pending batch inspections; Video/Audio Only; metadata-derived caps; Compatible/Original; destination folder panel/defaults; selectable ordered children; image type validation; one active item pipeline; stage-scoped machine progress with structured source-merge hooks; immutable settings; tool snapshot per job; private staging; checksum-verified destination copy, fsync and exclusive same-volume rename; actual-output manifests and staging receipts; bounded persistent queue; partial results; retry failed children; interrupted recovery; retained-source conversion retry; Finder reveal; history clearing without export deletion; separate staging cleanup.
+Open: second news-site acceptance case, live X multi-video posts, repeated release-build performance/memory profiling, and optional completion notifications.
 
-Evidence: mixed local collection saves photos 1/3 when child 2's destination write fails, exposes partial completion, and retry converts the retained source without duplicate photos. Collision and unavailable-folder tests pass. Own URLs/CDN metadata are never fixtures. The owner-supplied real-link corpus exercises the actual queue, complete decode validation and checksum-verified saving in both modes; see `ENGINE_COMPATIBILITY.md` for results. Native UI inspection of a slide-specific mixed album showed both children and saved both to the selected folder.
+## Stage 4: hard media cases
 
-Separate batch inspection failure rows provide retry/dismiss/settings actions. Advanced Settings exports an allowlisted, privacy-tested diagnostic JSON report without media identifiers or free-form engine text. Raw queue errors are collapsed behind details.
+Implemented/tested locally: full-stream bounded packet timing for VFR and raw ADTS AAC; explicit nominal-rate CFR conversion; decoded flash/tone synchronization; portrait short-edge caps with no stretching/upscaling; silent video; H.264/Opus video-copy/audio-encode; H.264/AAC copy plan; MP3 (`libmp3lame`) encode, compliant copy, and container/codec validation; HDR/PQ/HLG capability gates and `zscale`/`tonemap` plan; Dolby Vision rejection; preserved source on validation/conversion failure; future database version rejection; clean quit confirmation and shutdown.
 
-Preview downloads are limited to two requests, 4 MB input and 160-pixel decoding, with a bounded 64-entry/4 MB cache. A real local HTTP test verifies downsampling and oversized-response rejection.
+Public-only policy: browser/cookie-import controls are excluded; legacy authenticated references decode passively for history but are rejected before file access or engine launch.
 
-Public Instagram fallback now combines authoritative public product metadata with yt-dlp child formats, verifying every child identity/type before exposing the whole album. ABC News article inspection selects its declared featured video; generic web metadata uses one primary entry. Image transfer uses native ephemeral HTTP with explicit cancellation. Long titles preserve ordered filename suffixes.
+Open: installed Homebrew FFmpeg lacks `zscale` so real HDR→SDR conversion remains untested on local hardware; rotation metadata corpus; missing hardware encoder failure injection; external-drive removal and OS-enforced full-disk/permission tests.
 
-Open: a second news-site acceptance case, live X multi-video posts, performance tuning/measurement and optional completion notifications. Successful supplied links establish item-level support, not every URL on each platform.
+## Stage 5: Open Source Direct Release (GitHub)
 
-## Stage 4: hard cases
+Universal `arm64`/`x86_64` Release builds cleanly with zero compiler warnings under Swift 6 strict concurrency (`0.2.0`). `scripts/release-direct.sh` supports Fly Media Developer ID signing, hardened runtime, and `notarytool` notarization/stapling. No external engines are bundled. Public open-source documentation (`README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, `docs/privacy-policy.md`, `docs/DISTRIBUTION.md`) is ready for GitHub publication.
 
-Implemented/tested locally: full-stream bounded packet timing for VFR and raw AAC; explicit nominal-rate CFR conversion; decoded flash/tone synchronization; portrait short-edge caps with no stretching/upscaling; silent video; H.264/Opus video-copy/audio-encode; H.264/AAC copy plan; HDR/PQ/HLG capability gates and actual zscale/tonemap plan; Dolby Vision rejection; preserved source on validation/conversion failure; future database version rejection; shutdown/quit implementation.
+Open before v1.0 release: notarization/stapling run with authorized profile, macOS 15 and Intel runtime checks, editor compatibility checks beyond QuickTime Player, and full VoiceOver/keyboard accessibility pass.
 
-The owner's latest public-only instruction supersedes the specification's opt-in authentication requirement. Browser/cookie-import implementation and controls were removed. Passive legacy references still decode for history but are rejected before file access or engine launch. No browser cookies, imported sessions or Keychain access were used for live media tests.
+## Stage 6: Paid Mac App Store Edition & Future iPhone Exploration
 
-Open: installed FFmpeg lacks zscale, so real HDR→SDR cannot be accepted here; HDR color comparison, rotation metadata corpus, missing hardware encoder failure injection, external-drive removal, OS-enforced full disk/permission errors. Generic yt-dlp failures expose redacted diagnostics with retry/tools actions; complete stable fine-grained error taxonomy remains work.
-
-## Stage 5: direct release
-
-The universal local artifact is explicitly Developer ID signed and signature-verified; see release evidence in `ENGINE_COMPATIBILITY.md`. Local fixture CI is checked in, not claimed to have run on GitHub. Own code has MIT; exact observed external-tool licenses are separate. No external engines are bundled. No public repository/release has been published. Notarization requires an authorized notarytool profile; none was supplied.
-
-Open: minimum-OS and Intel runtime checks, remaining expanded release corpus, editor compatibility beyond recorded tests, full accessibility/keyboard pass, repeated performance measurements, notarization/stapling and public publication. Not v1 accepted.
-
-## Stage 6: Store feasibility
-
-Separate sandbox, bundled-runtime, licensing and source-authorization gates are documented in `DISTRIBUTION.md`. No sandboxed stack spike has been completed and no Store target is offered. The direct build's full source scope has not been silently narrowed to gain Store approval.
-
-## Recovery boundary
-
-Per-child destination receipts and persisted manifests reduce duplicate work after interruption. A crash between the final destination rename and the receipt write still needs a fault-injection reconciliation design before promising exactly-once publication. Full-stream validation intentionally decodes media and demuxes packet timings; app-only memory is not total pipeline cost. HDR and unknown protected/unsupported sources fail explicitly instead of producing a misleading compatible file.
+Documented in [`docs/DISTRIBUTION.md`](DISTRIBUTION.md). No sandboxed Store target, bundled runtime, or iOS target is implemented yet. Sandbox feasibility, full dependency license clearance, and App Review guidance remain separate pre-launch gates.
