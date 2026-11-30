@@ -101,13 +101,19 @@ private struct QueueCard: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
 
                         HStack(spacing: 4) {
-                            Button("View Source") {
+                            Button {
                                 openURL(job.sourceURL)
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Text("View Online")
+                                    Image(systemName: "arrow.up.right")
+                                        .font(.caption2.weight(.semibold))
+                                }
                             }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
                             .fixedSize()
-                            .help("Open the original source in your browser")
+                            .help("Open the original page in your browser")
 
                             if !isActive && job.isTerminal {
                                 Button {
@@ -334,8 +340,8 @@ private struct QueueCard: View {
                 )
         )
         .contextMenu {
-            Button("View Source in Browser") { openURL(job.sourceURL) }
-            Button("Copy Source Link") { model.copySourceURL(job.sourceURL) }
+            Button("View Online") { openURL(job.sourceURL) }
+            Button("Copy Link") { model.copySourceURL(job.sourceURL) }
             if hasAnyOutput {
                 Divider()
                 Button("Show in Finder") { model.reveal(job) }

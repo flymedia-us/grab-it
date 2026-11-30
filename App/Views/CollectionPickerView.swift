@@ -51,12 +51,18 @@ struct CollectionPickerView: View {
                 }
                 Spacer(minLength: 8)
                 HStack(spacing: 6) {
-                    Button("View Source") {
+                    Button {
                         openURL(entry.collection.sourceURL)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text("View Online")
+                            Image(systemName: "arrow.up.right")
+                                .font(.caption2.weight(.semibold))
+                        }
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
-                    .help("Open the original source in your browser")
+                    .help("Open the original page in your browser")
 
                     Button {
                         model.dismissInspection(entry.id)
