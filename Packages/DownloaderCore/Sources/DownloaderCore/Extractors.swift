@@ -2,7 +2,7 @@ import Foundation
 public protocol MediaExtracting: Sendable { func inspect(_ url: URL, tools: ToolchainSnapshot, authentication: AuthReference) async throws -> MediaCollection }
 public enum EngineOptions {
     public static func yt(_ tools: ToolchainSnapshot, _ auth: AuthReference) -> [String] {
-        var options = ["--ignore-config", "--no-plugin-dirs", "--no-remote-components", "--no-playlist", "--no-cache-dir", "--no-update", "--socket-timeout", "20", "--retries", "2", "--fragment-retries", "2", "--abort-on-unavailable-fragments", "--extractor-retries", "1", "--no-js-runtimes"]
+        var options = ["--ignore-config", "--no-plugin-dirs", "--no-remote-components", "--no-playlist", "--no-cache-dir", "--no-update", "--color", "never", "--socket-timeout", "20", "--retries", "2", "--fragment-retries", "2", "--abort-on-unavailable-fragments", "--extractor-retries", "1", "--no-js-runtimes"]
         if let deno = tools.tools[.deno] { options += ["--js-runtimes", "deno:\(deno.path.path)"] }
         if let ff = tools.tools[.ffmpeg] { options += ["--ffmpeg-location", ff.path.deletingLastPathComponent().path] }
         return options
@@ -15,8 +15,30 @@ public struct YtDlpAdapter: MediaExtracting {
         let url = try SourceURL.validated(url.absoluteString)
         try PublicAccess.require(authentication)
         if (url.host?.contains("youtube.com") == true || url.host == "youtu.be") && (!tools.ejsVerified || tools.tools[.deno] == nil) { throw AppFailure.missingTool("current yt-dlp EJS + Deno for YouTube") }
-        let r = try await runner.run(.init(try tools.require(.ytDlp), EngineOptions.yt(tools, .none) + ["--dump-single-json", "--skip-download", "--", url.absoluteString], environment: tools.environment, timeout: 120), output: nil).checked()
+        let r = try YtDlpAdapter.checked(try await runner.run(.init(try tools.require(.ytDlp), EngineOptions.yt(tools, .none) + ["--dump-single-json", "--skip-download", "--", url.absoluteString], environment: tools.environment, timeout: 120), output: nil))
         return try Self.normalize(r.stdout, source: url)
+    }
+    public static func suggestsToolUpdate(_ text: String) -> Bool {
+        let lower = text.lowercased()
+        let markers = [
+            "[youtube] [jsc] error solving",
+            "n challenge solving failed",
+            "sig challenge solving failed",
+            "challenge solver script distribution",
+            "installed yt-dlp may be outdated"
+        ]
+        return markers.contains { lower.contains($0) }
+    }
+    public static func checked(_ result: ProcessResult) throws -> ProcessResult {
+        guard result.status == 0 else {
+            let details = Diagnostics.redact(String(decoding: result.stderr.suffix(4096), as: UTF8.self))
+            if suggestsToolUpdate(details) {
+                throw AppFailure.outdatedTool("YouTube's playback challenge failed — your installed yt-dlp may be outdated. Update tools in Settings → Tools, then retry.\n\n\(details)")
+            }
+            throw AppFailure.process(details)
+        }
+        guard !result.truncated else { throw AppFailure.oversized }
+        return result
     }
     public static func normalize(_ data: Data, source: URL) throws -> MediaCollection {
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw AppFailure.validation("Invalid video metadata.") }

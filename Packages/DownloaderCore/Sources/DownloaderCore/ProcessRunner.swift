@@ -109,8 +109,12 @@ public final class ProcessRunner: ProcessRunning, @unchecked Sendable {
     }
 }
 public enum Diagnostics {
+    public static func stripANSI(_ s: String) -> String {
+        s.replacingOccurrences(of: "\u{001B}\\[[0-9;?]*[ -/]*[@-~]", with: "", options: .regularExpression)
+    }
     public static func redact(_ s: String) -> String {
-        var result = s.replacingOccurrences(of: "https?://[^\\s\\\"<>]+", with: "[URL redacted]", options: .regularExpression)
+        var result = stripANSI(s)
+        result = result.replacingOccurrences(of: "https?://[^\\s\\\"<>]+", with: "[URL redacted]", options: .regularExpression)
         result = result.replacingOccurrences(of: "(?im)(cookie|authorization|password|token|profile)[^\\n]*", with: "[sensitive detail redacted]", options: .regularExpression)
         return String(result.prefix(4096))
     }

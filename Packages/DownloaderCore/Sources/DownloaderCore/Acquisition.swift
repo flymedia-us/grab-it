@@ -40,7 +40,7 @@ public struct Acquisition: Sendable {
             try await Task.sleep(for: .seconds(1))
             result = try await runner.run(request, output: output)
         }
-        _ = try result.checked()
+        _ = try YtDlpAdapter.checked(result)
         let lines = result.text.split(separator: "\n").filter { $0.hasPrefix("MD_FILE ") }
         guard lines.count == 1, let line = lines.first, let path = try JSONSerialization.jsonObject(with: Data(line.dropFirst(8).utf8), options: .fragmentsAllowed) as? String else { throw AppFailure.validation("Download did not provide a machine-readable final path.") }
         return try Workspace.contained(URL(fileURLWithPath: path), in: plan.staging)

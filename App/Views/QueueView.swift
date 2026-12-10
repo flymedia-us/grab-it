@@ -82,6 +82,20 @@ private struct QueueCard: View {
     private var completedChildCount: Int { job.children.filter { $0.stage == .completed }.count }
     private var hasAnyOutput: Bool { job.children.contains { $0.output != nil } }
     private var hasError: Bool { job.error != nil || job.children.contains { $0.error != nil } }
+    private var combinedErrorText: String {
+        ([job.error].compactMap { $0 } + job.children.compactMap(\.error)).joined(separator: "\n")
+    }
+    private var suggestsToolUpdate: Bool {
+        YtDlpAdapter.suggestsToolUpdate(combinedErrorText)
+    }
+    private var errorHeadline: String {
+        if suggestsToolUpdate {
+            return "YouTube playback challenge failed — your installed yt-dlp may be outdated. Update tools in Tools Settings, then retry."
+        }
+        return job.stage == .partial
+            ? "Some items could not be saved. Review details and retry unfinished items."
+            : "Could not complete this download. Review details or retry."
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -220,13 +234,18 @@ private struct QueueCard: View {
             if hasError {
                 VStack(alignment: .leading, spacing: 6) {
                     Label(
-                        job.stage == .partial
-                            ? "Some items could not be saved. Review details and retry unfinished items."
-                            : "Could not complete this download. Review details or retry.",
+                        errorHeadline,
                         systemImage: "exclamationmark.triangle.fill"
                     )
                     .font(.caption)
                     .foregroundStyle(.red)
+
+                    if suggestsToolUpdate {
+                        SettingsLink {
+                            Label("Open Tools Settings", systemImage: "wrench.and.screwdriver")
+                        }
+                        .font(.caption)
+                    }
 
                     DisclosureGroup("Error details") {
                         VStack(alignment: .leading, spacing: 4) {
@@ -240,11 +259,13 @@ private struct QueueCard: View {
                                     .font(.caption.monospaced())
                                     .textSelection(.enabled)
                             }
-                            SettingsLink {
-                                Label("Open Tools Settings", systemImage: "wrench.and.screwdriver")
+                            if !suggestsToolUpdate {
+                                SettingsLink {
+                                    Label("Open Tools Settings", systemImage: "wrench.and.screwdriver")
+                                }
+                                .font(.caption)
+                                .padding(.top, 2)
                             }
-                            .font(.caption)
-                            .padding(.top, 2)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, 4)

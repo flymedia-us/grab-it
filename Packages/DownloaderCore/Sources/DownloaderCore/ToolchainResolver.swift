@@ -39,7 +39,8 @@ public struct ToolchainSnapshot: Codable, Sendable {
         return [
             "PATH": (dirs + ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]).joined(separator: ":"),
             "HOMEBREW_NO_AUTO_UPDATE": "1",
-            "HOMEBREW_NO_ANALYTICS": "1"
+            "HOMEBREW_NO_ANALYTICS": "1",
+            "NO_COLOR": "1"
         ]
     }
 
@@ -251,6 +252,15 @@ public actor HomebrewManager {
 
     public init(runner: any ProcessRunning) { self.runner = runner }
 
+    public static func mutationEnvironment(for snapshot: ToolchainSnapshot) -> [String: String] {
+        var env = snapshot.environment
+        env.removeValue(forKey: "HOMEBREW_NO_AUTO_UPDATE")
+        env["HOMEBREW_API_AUTO_UPDATE_SECS"] = "0"
+        env["HOMEBREW_NO_ENV_HINTS"] = "1"
+        env["NONINTERACTIVE"] = "1"
+        return env
+    }
+
     public func mutate(snapshot: ToolchainSnapshot, update: Bool, engineIdle: Bool, output: ProcessOutput? = nil) async throws {
         guard !mutating, engineIdle else {
             throw AppFailure.process("Wait for inspections and queued jobs to finish before changing tools.")
@@ -274,7 +284,7 @@ public actor HomebrewManager {
         mutating = true
         defer { mutating = false }
         _ = try await runner.run(
-            .init(brewPath, [update ? "upgrade" : "install"] + formulas, environment: snapshot.environment, timeout: 3600, outputLimit: 4 * 1024 * 1024),
+            .init(brewPath, [update ? "upgrade" : "install"] + formulas, environment: Self.mutationEnvironment(for: snapshot), timeout: 3600, outputLimit: 4 * 1024 * 1024),
             output: output
         ).checked()
     }

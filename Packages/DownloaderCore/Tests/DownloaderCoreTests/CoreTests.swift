@@ -129,11 +129,69 @@ private final class Capture: @unchecked Sendable {
     @Test func configIsolationAndArgumentSafety() async throws {
         let opts = EngineOptions.yt(.init(), .none)
         #expect(opts.contains("--ignore-config")); #expect(opts.contains("--no-plugin-dirs")); #expect(opts.contains("--no-remote-components")); #expect(opts.contains("--no-playlist"))
+        #expect(opts.contains("--color")); #expect(opts.contains("never"))
         let value = "$(touch /tmp/should-not-exist); `echo bad` 雪"
         let r = try await ProcessRunner().run(.init(URL(fileURLWithPath: "/usr/bin/python3"), ["-c", "import sys; print(sys.argv[1])", value]), output: nil)
         #expect(r.text.trimmingCharacters(in: .newlines) == value)
         #expect(!FileManager.default.fileExists(atPath: "/tmp/should-not-exist"))
         #expect(!Diagnostics.redact("Authorization: secret\nhttps://cdn.invalid/file?token=secret").contains("secret"))
+        let colored = "\u{001B}[0m\u{001B}[1m\u{001B}[31merror\u{001B}[0m: Uncaught TypeError"
+        #expect(Diagnostics.redact(colored) == "error: Uncaught TypeError")
+    }
+    @Test func homebrewMutationRefreshesFormulaIndex() async throws {
+        final class RecordingRunner: ProcessRunning, @unchecked Sendable {
+            let lock = NSLock()
+            var requests: [ProcessRequest] = []
+            func run(_ request: ProcessRequest, output: ProcessOutput?) async throws -> ProcessResult {
+                lock.withLock { requests.append(request) }
+                return ProcessResult(status: 0, stdout: Data(), stderr: Data(), truncated: false)
+            }
+            func cancelAll() async {}
+        }
+        let prefix = URL(fileURLWithPath: "/opt/homebrew")
+        var snapshot = ToolchainSnapshot()
+        snapshot.tools[.brew] = .init(name: .brew, path: prefix.appendingPathComponent("bin/brew"), resolvedPath: prefix.appendingPathComponent("bin/brew"), version: "Homebrew 7.0.7", homebrewOwned: false, architecture: "arm64")
+        snapshot.tools[.ytDlp] = .init(name: .ytDlp, path: prefix.appendingPathComponent("bin/yt-dlp"), resolvedPath: prefix.appendingPathComponent("Cellar/yt-dlp/2026.10.26/bin/yt-dlp"), version: "2026.10.26", homebrewOwned: true, architecture: "arm64", homebrewPrefix: prefix)
+        snapshot.tools[.deno] = .init(name: .deno, path: prefix.appendingPathComponent("bin/deno"), resolvedPath: prefix.appendingPathComponent("Cellar/deno/2.9.8/bin/deno"), version: "deno 2.9.8", homebrewOwned: true, architecture: "arm64", homebrewPrefix: prefix)
+        #expect(snapshot.environment["HOMEBREW_NO_AUTO_UPDATE"] == "1")
+        #expect(snapshot.environment["NO_COLOR"] == "1")
+        let runner = RecordingRunner()
+        try await HomebrewManager(runner: runner).mutate(snapshot: snapshot, update: true, engineIdle: true)
+        let request = try #require(runner.requests.first)
+        #expect(request.arguments == ["upgrade", "deno", "yt-dlp"])
+        #expect(request.environment["HOMEBREW_NO_AUTO_UPDATE"] == nil)
+        #expect(request.environment["HOMEBREW_API_AUTO_UPDATE_SECS"] == "0")
+        #expect(request.environment["NONINTERACTIVE"] == "1")
+        #expect(request.environment["HOMEBREW_NO_ANALYTICS"] == "1")
+        #expect(request.environment["NO_COLOR"] == "1")
+    }
+    @Test func youtubeChallengeFailureSuggestsToolUpdate() {
+        let stderr = """
+        WARNING: [youtube] [jsc] Error solving n challenge request using "deno" provider: Error running deno process (returncode: 1): \u{001B}[0m\u{001B}[1m\u{001B}[31merror\u{001B}[0m: Uncaught (in promise) TypeError: a.addOnDisposeCallback is not a function
+        WARNING: [youtube] wRJ30Ae80M0: n challenge solving failed: Some formats may be missing. For more details, refer to https://github.com/yt-dlp/yt-dlp/wiki/EJS
+        ERROR: [youtube] wRJ30Ae80M0: This video is not available
+        """
+        let failed = ProcessResult(status: 1, stdout: Data(), stderr: Data(stderr.utf8), truncated: false)
+        do {
+            _ = try YtDlpAdapter.checked(failed)
+            Issue.record("Expected outdatedTool failure")
+        } catch let AppFailure.outdatedTool(message) {
+            #expect(YtDlpAdapter.suggestsToolUpdate(message))
+            #expect(!message.contains("\u{001B}["))
+            #expect(!message.contains("github.com"))
+            #expect(message.contains("Settings → Tools"))
+        } catch {
+            Issue.record("Unexpected error: \(error)")
+        }
+        let generic = ProcessResult(status: 1, stdout: Data(), stderr: Data("ERROR: [youtube] abc: Private video".utf8), truncated: false)
+        do {
+            _ = try YtDlpAdapter.checked(generic)
+            Issue.record("Expected generic process failure")
+        } catch let AppFailure.process(message) {
+            #expect(!YtDlpAdapter.suggestsToolUpdate(message))
+        } catch {
+            Issue.record("Unexpected error: \(error)")
+        }
     }
     @Test func publicOnlyAccessAndFutureStore() async throws {
         let root = try tempDirectory(); defer { try? FileManager.default.removeItem(at: root) }

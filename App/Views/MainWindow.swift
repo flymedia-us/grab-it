@@ -139,6 +139,10 @@ private struct FailedInspectionCard: View {
     let failure: FailedInspection
     @Bindable var model: AppModel
 
+    private var suggestsToolUpdate: Bool {
+        YtDlpAdapter.suggestsToolUpdate(failure.message)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center, spacing: 8) {
@@ -158,9 +162,13 @@ private struct FailedInspectionCard: View {
                 .accessibilityLabel("Dismiss failed inspection")
             }
 
-            Text("Inspection failed")
-                .font(.callout)
-                .foregroundStyle(.red)
+            Text(
+                suggestsToolUpdate
+                    ? "YouTube playback challenge failed — your installed yt-dlp may be outdated. Update tools in Tools Settings, then retry."
+                    : "Inspection failed"
+            )
+            .font(.callout)
+            .foregroundStyle(.red)
 
             DisclosureGroup("Details") {
                 Text(failure.message)

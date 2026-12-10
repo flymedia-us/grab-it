@@ -1,11 +1,11 @@
 import Foundation
 
 public enum AppFailure: Error, LocalizedError, Sendable, Equatable {
-    case invalidURL, unsupported(String), missingTool(String), process(String), timedOut, oversized, validation(String), destination(String), conversion(String), storage
+    case invalidURL, unsupported(String), missingTool(String), outdatedTool(String), process(String), timedOut, oversized, validation(String), destination(String), conversion(String), storage
     public var errorDescription: String? {
         switch self {
         case .invalidURL: "Enter a valid HTTP or HTTPS media link."
-        case .unsupported(let s), .process(let s), .validation(let s), .destination(let s), .conversion(let s): s
+        case .unsupported(let s), .outdatedTool(let s), .process(let s), .validation(let s), .destination(let s), .conversion(let s): s
         case .missingTool(let s): "Install or select \(s) in Tools settings."
         case .timedOut: "The tool took too long. Retry or check your connection."
         case .oversized: "The engine returned more metadata than the safe limit."
