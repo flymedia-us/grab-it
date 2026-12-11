@@ -192,6 +192,9 @@ struct IntakeView: View {
                             .truncationMode(.middle)
                     }
                     .font(.callout)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .help("Open destination folder: \(model.destination.path)")
