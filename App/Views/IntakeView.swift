@@ -11,12 +11,12 @@ struct IntakeView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
             // Primary URL entry bar
             HStack(spacing: 8) {
                 HStack(spacing: 6) {
                     Image(systemName: "link")
-                        .font(.callout)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                     TextField("Paste or drop a media link…", text: $model.input)
                         .textFieldStyle(.plain)
@@ -40,12 +40,12 @@ struct IntakeView: View {
                         .accessibilityLabel("Clear link field")
                     }
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
-                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(isDropTargeted ? Color.accentColor : Color.primary.opacity(0.12), lineWidth: isDropTargeted ? 1.5 : 1)
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(isDropTargeted ? Color.accentColor : Color.primary.opacity(0.14), lineWidth: isDropTargeted ? 1.5 : 1)
                 )
 
                 Button {
@@ -54,7 +54,8 @@ struct IntakeView: View {
                     Label("Paste", systemImage: "doc.on.clipboard")
                 }
                 .buttonStyle(.bordered)
-                .controlSize(.large)
+                .controlSize(.regular)
+                .fixedSize()
                 .help("Paste one or more HTTP(S) links (⌘⇧V)")
 
                 Button {
@@ -63,14 +64,15 @@ struct IntakeView: View {
                     Label(model.actionTitle, systemImage: model.hasQueuedWork ? "plus.circle.fill" : "arrow.down.circle.fill")
                 }
                 .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .controlSize(.regular)
+                .fixedSize()
                 .disabled(!model.canSubmit)
                 .help("\(model.actionTitle) using current output settings (⌘Return)")
             }
 
             // Reflexive output controls: only show Video/Audio toggle when the link or inspected media contains video.
             if model.intakeControlsMode != .idle || model.inspecting {
-                HStack(spacing: 12) {
+                HStack(spacing: 10) {
                     switch model.intakeControlsMode {
                     case .videoCapable:
                         OutputModeSwitch(selection: $model.mode)
@@ -80,9 +82,9 @@ struct IntakeView: View {
                             }
 
                         if model.mode == .video {
-                            HStack(spacing: 6) {
+                            HStack(spacing: 5) {
                                 Text("Quality")
-                                    .font(.callout)
+                                    .font(.caption)
                                     .foregroundStyle(.secondary)
                                     .fixedSize()
                                 Picker("Resolution", selection: $model.resolutionCap) {
@@ -92,15 +94,16 @@ struct IntakeView: View {
                                     }
                                 }
                                 .labelsHidden()
-                                .frame(width: 152)
+                                .controlSize(.small)
+                                .frame(width: 140)
                                 .onChange(of: model.resolutionCap) {
                                     model.persistSettings()
                                 }
                             }
                         } else {
-                            HStack(spacing: 6) {
+                            HStack(spacing: 5) {
                                 Text("Format")
-                                    .font(.callout)
+                                    .font(.caption)
                                     .foregroundStyle(.secondary)
                                     .fixedSize()
                                 Picker("Audio format", selection: $model.audioFormat) {
@@ -109,7 +112,8 @@ struct IntakeView: View {
                                     }
                                 }
                                 .labelsHidden()
-                                .frame(width: 152)
+                                .controlSize(.small)
+                                .frame(width: 140)
                                 .onChange(of: model.audioFormat) {
                                     model.persistSettings()
                                 }
@@ -118,19 +122,19 @@ struct IntakeView: View {
 
                     case .instagramPost:
                         Label("Instagram post · Original photos & compatible video", systemImage: "photo.on.rectangle.angled")
-                            .font(.callout)
+                            .font(.caption)
                             .foregroundStyle(.secondary)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
                             .background(Color.primary.opacity(0.055), in: Capsule())
                             .help("Saves all photos and videos in the post. Click Inspect to select specific slides or extract audio from videos.")
 
                     case .photoOnly:
                         Label("Photos · Original image quality", systemImage: "photo")
-                            .font(.callout)
+                            .font(.caption)
                             .foregroundStyle(.secondary)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
                             .background(Color.primary.opacity(0.055), in: Capsule())
                             .help("Saves photos in their original image format without re-encoding.")
 
@@ -145,7 +149,7 @@ struct IntakeView: View {
                             ProgressView()
                                 .controlSize(.small)
                             Text("Inspecting…")
-                                .font(.callout)
+                                .font(.caption)
                                 .foregroundStyle(.secondary)
                             Button("Cancel") {
                                 model.cancelInspection()
@@ -160,7 +164,8 @@ struct IntakeView: View {
                             Label("Inspect", systemImage: "eye")
                         }
                         .buttonStyle(.bordered)
-                        .controlSize(.regular)
+                        .controlSize(.small)
+                        .fixedSize()
                         .disabled(!model.canInspect)
                         .help("Preview media and choose individual items before downloading (⌘I)")
                     }
@@ -168,22 +173,24 @@ struct IntakeView: View {
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
-            Divider()
-                .opacity(0.5)
+            // Compact destination bar
+            HStack(spacing: 6) {
+                Text("Save to")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
 
-            // Destination folder
-            HStack(spacing: 8) {
                 Button {
                     model.revealDestination()
                 } label: {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 4) {
                         Image(systemName: "folder.fill")
                             .foregroundStyle(.secondary)
                         Text(destinationDisplay)
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
-                    .font(.callout)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
                 .help("Open destination folder: \(model.destination.path)")
@@ -192,21 +199,15 @@ struct IntakeView: View {
                     model.chooseDestination()
                 }
                 .buttonStyle(.bordered)
-                .controlSize(.small)
+                .controlSize(.mini)
 
                 Spacer(minLength: 8)
             }
         }
-        .padding(16)
-        .animation(.easeInOut(duration: 0.18), value: model.intakeControlsMode)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(
-                    isDropTargeted ? Color.accentColor.opacity(0.7) : Color.primary.opacity(0.09),
-                    lineWidth: isDropTargeted ? 2 : 1
-                )
-        )
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(isDropTargeted ? Color.accentColor.opacity(0.06) : Color.clear)
+        .animation(.easeInOut(duration: 0.16), value: model.intakeControlsMode)
         .dropDestination(for: String.self) { items, _ in
             let combined = items
                 .flatMap { $0.split(whereSeparator: \.isNewline).map(String.init) }

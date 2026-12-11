@@ -106,6 +106,35 @@ import DownloaderCore
         model.mode = .video
         print("PASS: Reflexive Video/Audio toggle hides for idle, Instagram /p/ posts, and photo-only media, and reveals for video content.")
 
+        // Automatic tool update banner and per-tool mapping checks
+        let brewPrefix = URL(fileURLWithPath: "/opt/homebrew")
+        var toolSnapshot = ToolchainSnapshot()
+        toolSnapshot.tools[.brew] = ToolInfo(name: .brew, path: brewPrefix.appendingPathComponent("bin/brew"), resolvedPath: brewPrefix.appendingPathComponent("bin/brew"), version: "Homebrew 7.0.7", homebrewOwned: false, architecture: "arm64")
+        toolSnapshot.tools[.ytDlp] = ToolInfo(name: .ytDlp, path: brewPrefix.appendingPathComponent("bin/yt-dlp"), resolvedPath: brewPrefix.appendingPathComponent("Cellar/yt-dlp/2026.10.26/bin/yt-dlp"), version: "2026.10.26", homebrewOwned: true, architecture: "arm64", homebrewPrefix: brewPrefix)
+        toolSnapshot.tools[.ffmpeg] = ToolInfo(name: .ffmpeg, path: brewPrefix.appendingPathComponent("bin/ffmpeg"), resolvedPath: brewPrefix.appendingPathComponent("Cellar/ffmpeg/9.0.2_1/bin/ffmpeg"), version: "ffmpeg version 9.0.2", homebrewOwned: true, architecture: "arm64", homebrewPrefix: brewPrefix)
+        toolSnapshot.tools[.ffprobe] = ToolInfo(name: .ffprobe, path: brewPrefix.appendingPathComponent("bin/ffprobe"), resolvedPath: brewPrefix.appendingPathComponent("Cellar/ffmpeg/9.0.2_1/bin/ffprobe"), version: "ffprobe version 9.0.2", homebrewOwned: true, architecture: "arm64", homebrewPrefix: brewPrefix)
+        toolSnapshot.tools[.deno] = ToolInfo(name: .deno, path: URL(fileURLWithPath: "/custom/deno"), resolvedPath: URL(fileURLWithPath: "/custom/deno"), version: "deno 2.9.8", homebrewOwned: false, architecture: "arm64")
+        model.tools = toolSnapshot
+        model.availableToolUpdates = [
+            ToolUpdate(formula: "yt-dlp", installedVersion: "2026.10.26", availableVersion: "2026.12.6"),
+            ToolUpdate(formula: "ffmpeg", installedVersion: "9.0.2_1", availableVersion: "9.1"),
+            ToolUpdate(formula: "deno", installedVersion: "2.9.8", availableVersion: "2.9.9")
+        ]
+        precondition(model.hasToolUpdates && model.showsToolUpdateBanner)
+        precondition(model.availableUpdate(for: .ytDlp)?.availableVersion == "2026.12.6")
+        precondition(model.availableUpdate(for: .ffprobe)?.formula == "ffmpeg")
+        precondition(model.availableUpdate(for: .deno) == nil)
+        precondition(model.toolUpdateBannerMessage.contains("yt-dlp 2026.12.6"))
+        precondition(model.updateConfirmationMessage.contains("2026.10.26 → 2026.12.6"))
+        model.dismissToolUpdateBanner()
+        precondition(!model.showsToolUpdateBanner)
+        model.availableToolUpdates = [ToolUpdate(formula: "yt-dlp", installedVersion: "2026.10.26", availableVersion: "2026.12.10")]
+        precondition(model.showsToolUpdateBanner)
+        model.availableToolUpdates = []
+        model.dismissedUpdateSignature = nil
+        model.tools = ToolchainSnapshot()
+        print("PASS: Tool update banners, ffprobe→ffmpeg mapping, Homebrew-only filtering, and dismissal re-show on newer versions work correctly.")
+
         guard CommandLine.arguments.contains("--ui") || CommandLine.arguments.count == 1 else { return }
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)

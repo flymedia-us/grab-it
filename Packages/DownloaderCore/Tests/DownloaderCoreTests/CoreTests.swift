@@ -165,6 +165,61 @@ private final class Capture: @unchecked Sendable {
         #expect(request.environment["HOMEBREW_NO_ANALYTICS"] == "1")
         #expect(request.environment["NO_COLOR"] == "1")
     }
+    @Test func homebrewOutdatedCheckParsesPreambleAndExitCodes() async throws {
+        final class ScriptedRunner: ProcessRunning, @unchecked Sendable {
+            let lock = NSLock()
+            var requests: [ProcessRequest] = []
+            var nextResult: ProcessResult
+            init(_ result: ProcessResult) { self.nextResult = result }
+            func setResult(_ result: ProcessResult) { lock.withLock { nextResult = result } }
+            func run(_ request: ProcessRequest, output: ProcessOutput?) async throws -> ProcessResult {
+                lock.withLock {
+                    requests.append(request)
+                    return nextResult
+                }
+            }
+            func cancelAll() async {}
+        }
+        let prefix = URL(fileURLWithPath: "/opt/homebrew")
+        var snapshot = ToolchainSnapshot()
+        snapshot.tools[.brew] = .init(name: .brew, path: prefix.appendingPathComponent("bin/brew"), resolvedPath: prefix.appendingPathComponent("bin/brew"), version: "Homebrew 7.0.7", homebrewOwned: false, architecture: "arm64")
+        snapshot.tools[.ytDlp] = .init(name: .ytDlp, path: prefix.appendingPathComponent("bin/yt-dlp"), resolvedPath: prefix.appendingPathComponent("Cellar/yt-dlp/2026.10.26/bin/yt-dlp"), version: "2026.10.26", homebrewOwned: true, architecture: "arm64", homebrewPrefix: prefix)
+        snapshot.tools[.ffmpeg] = .init(name: .ffmpeg, path: prefix.appendingPathComponent("bin/ffmpeg"), resolvedPath: prefix.appendingPathComponent("Cellar/ffmpeg/9.0.2_1/bin/ffmpeg"), version: "ffmpeg version 9.0.2", homebrewOwned: true, architecture: "arm64", homebrewPrefix: prefix)
+        snapshot.tools[.ffprobe] = .init(name: .ffprobe, path: prefix.appendingPathComponent("bin/ffprobe"), resolvedPath: prefix.appendingPathComponent("Cellar/ffmpeg/9.0.2_1/bin/ffprobe"), version: "ffprobe version 9.0.2", homebrewOwned: true, architecture: "arm64", homebrewPrefix: prefix)
+        snapshot.tools[.deno] = .init(name: .deno, path: prefix.appendingPathComponent("bin/deno"), resolvedPath: prefix.appendingPathComponent("Cellar/deno/2.9.8/bin/deno"), version: "deno 2.9.8", homebrewOwned: true, architecture: "arm64", homebrewPrefix: prefix)
+
+        let stdoutWithPreamble = """
+        ==> Downloading Homebrew API data
+        {
+          "formulae": [
+            {"name": "deno", "installed_versions": ["2.9.8"], "current_version": "2.9.9", "pinned": false, "pinned_version": null},
+            {"name": "ffmpeg", "installed_versions": ["9.0.2_1"], "current_version": "9.1", "pinned": true, "pinned_version": "9.0.2_1"},
+            {"name": "yt-dlp", "installed_versions": ["2026.10.26"], "current_version": "2026.12.6", "pinned": false, "pinned_version": null}
+          ],
+          "casks": []
+        }
+        """
+        let runner = ScriptedRunner(ProcessResult(status: 1, stdout: Data(stdoutWithPreamble.utf8), stderr: Data(), truncated: false))
+        let manager = HomebrewManager(runner: runner)
+        let updates = try await manager.checkOutdated(snapshot: snapshot)
+        #expect(updates == [
+            ToolUpdate(formula: "yt-dlp", installedVersion: "2026.10.26", availableVersion: "2026.12.6"),
+            ToolUpdate(formula: "deno", installedVersion: "2.9.8", availableVersion: "2.9.9")
+        ])
+        let request = try #require(runner.requests.first)
+        #expect(request.arguments == ["outdated", "--formula", "--json=v2", "deno", "ffmpeg", "yt-dlp"])
+        #expect(request.environment["HOMEBREW_NO_AUTO_UPDATE"] == "1")
+        #expect(request.environment["HOMEBREW_FORCE_API_AUTO_UPDATE"] == "1")
+        #expect(request.environment["HOMEBREW_API_AUTO_UPDATE_SECS"] == "0")
+        #expect(request.environment["NONINTERACTIVE"] == "1")
+        #expect(request.environment["HOMEBREW_NO_ANALYTICS"] == "1")
+
+        runner.setResult(ProcessResult(status: 0, stdout: Data("{\"formulae\":[],\"casks\":[]}".utf8), stderr: Data(), truncated: false))
+        #expect(try await manager.checkOutdated(snapshot: snapshot).isEmpty)
+
+        runner.setResult(ProcessResult(status: 2, stdout: Data(), stderr: Data("fatal: unable to access network".utf8), truncated: false))
+        await #expect(throws: AppFailure.self) { _ = try await manager.checkOutdated(snapshot: snapshot) }
+    }
     @Test func youtubeChallengeFailureSuggestsToolUpdate() {
         let stderr = """
         WARNING: [youtube] [jsc] Error solving n challenge request using "deno" provider: Error running deno process (returncode: 1): \u{001B}[0m\u{001B}[1m\u{001B}[31merror\u{001B}[0m: Uncaught (in promise) TypeError: a.addOnDisposeCallback is not a function

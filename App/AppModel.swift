@@ -44,6 +44,19 @@ enum IntakeControlsMode: Equatable {
     case photoOnly
 }
 
+enum SettingsTab: Hashable {
+    case general
+    case tools
+    case advanced
+}
+
+enum ToolUpdateCheckState: Equatable {
+    case idle
+    case checking
+    case checked(Date)
+    case failed(String)
+}
+
 @MainActor @Observable final class Inspection: Identifiable {
     let id = UUID()
     let collection: MediaCollection
@@ -72,9 +85,13 @@ struct FailedInspection: Identifiable {
     var destination: URL
     var retainOriginals = false
     var colorMode: ColorMode = .system
+    var selectedSettingsTab: SettingsTab = .general
 
     var tools = ToolchainSnapshot()
     var hasCheckedTools = false
+    var availableToolUpdates: [ToolUpdate] = []
+    var toolUpdateCheckState: ToolUpdateCheckState = .idle
+    var dismissedUpdateSignature: String?
     var inspections: [Inspection] = []
     var failedInspections: [FailedInspection] = []
     var jobs: [JobRecord] = []
@@ -106,6 +123,8 @@ struct FailedInspection: Identifiable {
     @ObservationIgnored private var inspectionTask: Task<Void, Never>?
     @ObservationIgnored private var submissionTask: Task<Void, Never>?
     @ObservationIgnored private var installationTask: Task<Void, Never>?
+    @ObservationIgnored private var updateCheckTask: Task<Void, Never>?
+    @ObservationIgnored private var updateCheckGeneration = 0
     @ObservationIgnored private var started = false
     @ObservationIgnored private let support: URL
     @ObservationIgnored private let defaults: UserDefaults
@@ -255,6 +274,61 @@ struct FailedInspection: Identifiable {
         hasCheckedTools && (!tools.missingFormulae.isEmpty || !tools.ejsVerified)
     }
 
+    var checkingToolUpdates: Bool {
+        toolUpdateCheckState == .checking
+    }
+
+    var hasToolUpdates: Bool {
+        !availableToolUpdates.isEmpty
+    }
+
+    var canCheckToolUpdates: Bool {
+        !checkingTools && !installing && !checkingToolUpdates && tools.tools[.brew] != nil && !tools.managedHomebrewFormulae.isEmpty
+    }
+
+    var toolUpdateSignature: String {
+        availableToolUpdates.map { "\($0.formula):\($0.availableVersion)" }.joined(separator: ",")
+    }
+
+    var showsToolUpdateBanner: Bool {
+        hasToolUpdates && !installing && dismissedUpdateSignature != toolUpdateSignature
+    }
+
+    func availableUpdate(for name: ToolName) -> ToolUpdate? {
+        guard name != .brew, tools.tools[name]?.homebrewOwned == true else { return nil }
+        let formula = name == .ffprobe ? "ffmpeg" : name.rawValue
+        return availableToolUpdates.first { $0.formula == formula }
+    }
+
+    var toolUpdateBannerMessage: String {
+        guard !availableToolUpdates.isEmpty else { return "" }
+        if availableToolUpdates.count == 1, let update = availableToolUpdates.first {
+            if update.formula == "yt-dlp" {
+                return "yt-dlp \(update.availableVersion) is available (installed: \(update.installedVersion)). Updating keeps YouTube and site downloads working."
+            }
+            return "\(update.formula) \(update.availableVersion) is available (installed: \(update.installedVersion))."
+        }
+        let summary = availableToolUpdates.map { "\($0.formula) \($0.availableVersion)" }.joined(separator: ", ")
+        if availableToolUpdates.contains(where: { $0.formula == "yt-dlp" }) {
+            return "Tool updates available (\(summary)). Updating keeps YouTube and site downloads working."
+        }
+        return "Tool updates available: \(summary)."
+    }
+
+    var updateConfirmationMessage: String {
+        if !availableToolUpdates.isEmpty {
+            let list = availableToolUpdates
+                .map { "\($0.formula) (\($0.installedVersion) → \($0.availableVersion))" }
+                .joined(separator: ", ")
+            return "Update \(list). Homebrew may also update their required dependencies."
+        }
+        return "Update only the relevant Homebrew-owned tool formulae. Homebrew may update their required dependencies."
+    }
+
+    func dismissToolUpdateBanner() {
+        dismissedUpdateSignature = toolUpdateSignature
+    }
+
     var preferences: OutputPreferences {
         OutputPreferences(
             mode: mode,
@@ -299,6 +373,48 @@ struct FailedInspection: Identifiable {
         }
         tools = await ToolchainResolver(runner: runner).resolve(configuration)
         await queue.configure(configuration, tools: tools)
+        let managed = Set(tools.managedHomebrewFormulae)
+        availableToolUpdates.removeAll { !managed.contains($0.formula) }
+        checkForToolUpdates(showMainWindowBanner: true)
+    }
+
+    func checkForToolUpdates(showMainWindowBanner: Bool = true) {
+        updateCheckTask?.cancel()
+        updateCheckTask = nil
+        updateCheckGeneration += 1
+        let generation = updateCheckGeneration
+        let snapshot = tools
+        guard snapshot.tools[.brew] != nil, !snapshot.managedHomebrewFormulae.isEmpty else {
+            availableToolUpdates = []
+            toolUpdateCheckState = .idle
+            return
+        }
+        toolUpdateCheckState = .checking
+        updateCheckTask = Task {
+            defer {
+                if updateCheckGeneration == generation {
+                    updateCheckTask = nil
+                }
+            }
+            do {
+                let updates = try await HomebrewManager(runner: runner).checkOutdated(snapshot: snapshot)
+                guard !Task.isCancelled, updateCheckGeneration == generation else { return }
+                let bannerWasVisible = showsToolUpdateBanner
+                availableToolUpdates = updates
+                toolUpdateCheckState = .checked(Date())
+                if !showMainWindowBanner && !bannerWasVisible && !updates.isEmpty {
+                    dismissedUpdateSignature = toolUpdateSignature
+                }
+            } catch is CancellationError {
+                if updateCheckGeneration == generation {
+                    toolUpdateCheckState = .idle
+                }
+            } catch {
+                guard updateCheckGeneration == generation else { return }
+                let message = Diagnostics.redact(error.localizedDescription)
+                toolUpdateCheckState = .failed(message)
+            }
+        }
     }
 
     func persistSettings() {
@@ -545,6 +661,12 @@ struct FailedInspection: Identifiable {
             setStatus("Wait for engine work to finish before changing tools.", severity: .warning)
             return
         }
+        updateCheckTask?.cancel()
+        updateCheckTask = nil
+        updateCheckGeneration += 1
+        if toolUpdateCheckState == .checking {
+            toolUpdateCheckState = .idle
+        }
         installing = true
         installerLog = ""
         statusNotice = nil
@@ -619,6 +741,7 @@ struct FailedInspection: Identifiable {
         inspectionTask?.cancel()
         submissionTask?.cancel()
         installationTask?.cancel()
+        updateCheckTask?.cancel()
         await queue.shutdown()
         await runner.cancelAll()
     }

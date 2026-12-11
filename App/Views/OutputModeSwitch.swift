@@ -32,16 +32,16 @@ struct OutputModeSwitch: View {
                         mode == .video ? "Video" : "Audio Only",
                         systemImage: mode == .video ? "video.fill" : "waveform"
                     )
-                    .font(.callout.weight(.semibold))
+                    .font(.caption.weight(.semibold))
                     .lineLimit(1)
                     .fixedSize()
-                    .frame(width: 112, height: 30)
+                    .frame(width: 98, height: 24)
                     .foregroundStyle(isSelected ? Color.white : inactiveForeground)
                     .background {
                         if isSelected {
                             Capsule()
                                 .fill(Color.accentColor)
-                                .shadow(color: Color.accentColor.opacity(colorScheme == .dark ? 0.35 : 0.25), radius: 3, y: 1)
+                                .shadow(color: Color.accentColor.opacity(colorScheme == .dark ? 0.35 : 0.25), radius: 2, y: 1)
                                 .matchedGeometryEffect(id: "selection", in: highlight)
                         }
                     }
@@ -51,7 +51,7 @@ struct OutputModeSwitch: View {
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
-        .padding(3)
+        .padding(2)
         .background(trackFill, in: Capsule())
         .overlay(Capsule().inset(by: 0.5).stroke(trackBorder, lineWidth: 1))
         .accessibilityElement(children: .contain)

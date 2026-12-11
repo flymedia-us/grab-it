@@ -3,52 +3,86 @@ import DownloaderCore
 
 struct MainWindow: View {
     @Bindable var model: AppModel
+    @State private var confirmToolUpdate = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 12) {
-                IntakeView(model: model)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 14) {
+                if model.installing {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text("Updating Homebrew tools…")
+                            .font(.callout)
+                        Spacer()
+                        ToolsSettingsButton(model: model) {
+                            Text("View Output")
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .fixedSize()
+                        Button("Cancel") {
+                            model.cancelInstallation()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .fixedSize()
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+                    .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .strokeBorder(Color.accentColor.opacity(0.22), lineWidth: 1)
+                    )
+                } else if model.showsToolUpdateBanner {
+                    ToolUpdateBanner(
+                        model: model,
+                        message: model.toolUpdateBannerMessage,
+                        highlightsYtDlp: model.availableToolUpdates.contains(where: { $0.formula == "yt-dlp" }),
+                        canUpdate: !model.busy && model.tools.tools[.brew] != nil,
+                        onUpdate: { confirmToolUpdate = true },
+                        onDismiss: { model.dismissToolUpdateBanner() }
+                    )
+                }
 
                 if let notice = model.statusNotice {
                     StatusBanner(notice: notice) {
                         model.dismissStatus()
                     }
                 }
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 16)
-            .padding(.bottom, 14)
 
-            Divider()
-                .opacity(0.6)
-
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 14) {
-                    if !model.failedInspections.isEmpty {
-                        VStack(alignment: .leading, spacing: 10) {
-                            ForEach(model.failedInspections) { failure in
-                                FailedInspectionCard(failure: failure, model: model)
-                            }
+                if !model.failedInspections.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(model.failedInspections) { failure in
+                            FailedInspectionCard(failure: failure, model: model)
                         }
                     }
-
-                    if !model.inspections.isEmpty {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("Inspected Media")
-                                .font(.headline)
-                            ForEach(model.inspections) { entry in
-                                CollectionPickerView(entry: entry, model: model)
-                            }
-                        }
-                        Divider()
-                            .padding(.vertical, 2)
-                    }
-
-                    QueueView(model: model)
                 }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 16)
+
+                if !model.inspections.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Inspected Media")
+                            .font(.headline)
+                        ForEach(model.inspections) { entry in
+                            CollectionPickerView(entry: entry, model: model)
+                        }
+                    }
+                    Divider()
+                        .padding(.vertical, 2)
+                }
+
+                QueueView(model: model)
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                IntakeView(model: model)
+                Divider()
+            }
+            .background(.bar)
         }
         .frame(minWidth: 620, minHeight: 480)
         .background(Color(nsColor: .windowBackgroundColor))
@@ -68,11 +102,20 @@ struct MainWindow: View {
                     }
                     .padding(.horizontal, 6)
                 } else if model.toolsNeedAttention {
-                    SettingsLink {
+                    ToolsSettingsButton(model: model) {
                         Label("Tools Setup", systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(.orange)
                     }
                     .help("Some required media tools are missing or unverified. Click to open Tools Settings.")
+                } else if model.hasToolUpdates {
+                    ToolsSettingsButton(model: model) {
+                        Label(
+                            model.availableToolUpdates.count == 1 ? "1 Tool Update" : "\(model.availableToolUpdates.count) Tool Updates",
+                            systemImage: "arrow.down.circle.fill"
+                        )
+                        .foregroundStyle(model.availableToolUpdates.contains(where: { $0.formula == "yt-dlp" }) ? .orange : Color.accentColor)
+                    }
+                    .help(model.toolUpdateBannerMessage)
                 }
 
                 SettingsLink {
@@ -81,6 +124,86 @@ struct MainWindow: View {
                 .help("Open Grab It Settings (⌘,)")
             }
         }
+        .alert("Confirm Homebrew changes", isPresented: $confirmToolUpdate) {
+            Button("Cancel", role: .cancel) { confirmToolUpdate = false }
+            Button("Update") {
+                confirmToolUpdate = false
+                model.mutateTools(update: true)
+            }
+        } message: {
+            Text(model.updateConfirmationMessage)
+        }
+    }
+}
+
+struct ToolsSettingsButton<Label: View>: View {
+    @Bindable var model: AppModel
+    @Environment(\.openSettings) private var openSettings
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        Button {
+            model.selectedSettingsTab = .tools
+            openSettings()
+        } label: {
+            label()
+        }
+    }
+}
+
+private struct ToolUpdateBanner: View {
+    @Bindable var model: AppModel
+    let message: String
+    let highlightsYtDlp: Bool
+    let canUpdate: Bool
+    let onUpdate: () -> Void
+    let onDismiss: () -> Void
+
+    private var tint: Color {
+        highlightsYtDlp ? .orange : .accentColor
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 10) {
+            Image(systemName: "arrow.down.circle.fill")
+                .foregroundStyle(tint)
+            Text(message)
+                .font(.callout)
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel("Tool update available: \(message)")
+
+            #if DIRECT_EDITION
+            Button("Update Tools…", action: onUpdate)
+                .buttonStyle(.borderedProminent)
+                .controlSize(.regular)
+                .fixedSize()
+                .disabled(!canUpdate)
+            #endif
+
+            ToolsSettingsButton(model: model) {
+                Text("Tools Settings")
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.regular)
+            .fixedSize()
+
+            Button(action: onDismiss) {
+                Image(systemName: "xmark")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help("Dismiss update notice")
+            .accessibilityLabel("Dismiss tool update notice")
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(tint.opacity(0.09), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(tint.opacity(0.24), lineWidth: 1)
+        )
     }
 }
 
@@ -189,10 +312,12 @@ private struct FailedInspectionCard: View {
                 .controlSize(.small)
                 .disabled(model.inspecting || model.installing || model.checkingTools)
 
-                SettingsLink {
+                ToolsSettingsButton(model: model) {
                     Text("Tools Settings")
                 }
-                .font(.callout)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .fixedSize()
 
                 Spacer()
 

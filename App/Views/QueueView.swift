@@ -241,7 +241,7 @@ private struct QueueCard: View {
                     .foregroundStyle(.red)
 
                     if suggestsToolUpdate {
-                        SettingsLink {
+                        ToolsSettingsButton(model: model) {
                             Label("Open Tools Settings", systemImage: "wrench.and.screwdriver")
                         }
                         .font(.caption)
@@ -260,7 +260,7 @@ private struct QueueCard: View {
                                     .textSelection(.enabled)
                             }
                             if !suggestsToolUpdate {
-                                SettingsLink {
+                                ToolsSettingsButton(model: model) {
                                     Label("Open Tools Settings", systemImage: "wrench.and.screwdriver")
                                 }
                                 .font(.caption)

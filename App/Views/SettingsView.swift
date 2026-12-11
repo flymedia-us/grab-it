@@ -13,13 +13,16 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        TabView {
+        TabView(selection: $model.selectedSettingsTab) {
             generalTab
                 .tabItem { Label("General", systemImage: "slider.horizontal.3") }
+                .tag(SettingsTab.general)
             toolsTab
                 .tabItem { Label("Tools", systemImage: "wrench.and.screwdriver") }
+                .tag(SettingsTab.tools)
             advancedTab
                 .tabItem { Label("Advanced", systemImage: "ellipsis.circle") }
+                .tag(SettingsTab.advanced)
         }
         .frame(width: 640, height: 540)
         .preferredColorScheme(model.colorMode.scheme)
@@ -42,7 +45,7 @@ struct SettingsView: View {
         } message: {
             Text(
                 confirmMutation == true
-                    ? "Update only the relevant Homebrew-owned tool formulae. Homebrew may update their required dependencies."
+                    ? model.updateConfirmationMessage
                     : "Install: \(model.tools.missingFormulae.joined(separator: ", ")). These enable extraction, Instagram collections, JavaScript, and media conversion. Homebrew may install or update their required dependencies."
             )
         }
@@ -124,12 +127,6 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-
-            Section {
-                Text("Changes save automatically. No account or subscription required — media stays on this Mac.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
         }
         .formStyle(.grouped)
     }
@@ -153,7 +150,52 @@ struct SettingsView: View {
                         okLabel: "VideoToolbox Ready",
                         failLabel: "Software Fallback"
                     )
+                    toolUpdatesPill
                     Spacer()
+                }
+
+                // Update check status bar
+                if model.tools.tools[.brew] != nil && !model.tools.managedHomebrewFormulae.isEmpty {
+                    HStack(spacing: 8) {
+                        if model.hasToolUpdates {
+                            Label(model.toolUpdateBannerMessage, systemImage: "arrow.down.circle.fill")
+                                .font(.caption)
+                                .foregroundStyle(model.availableToolUpdates.contains(where: { $0.formula == "yt-dlp" }) ? .orange : Color.accentColor)
+                        } else if case .checked(let date) = model.toolUpdateCheckState {
+                            Label(
+                                "All Homebrew-managed tools are up to date · Checked \(date.formatted(date: .omitted, time: .shortened))",
+                                systemImage: "checkmark.circle.fill"
+                            )
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        } else if case .failed(let reason) = model.toolUpdateCheckState {
+                            Label("Update check unavailable: \(reason)", systemImage: "exclamationmark.triangle")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                        } else if model.checkingToolUpdates {
+                            HStack(spacing: 6) {
+                                ProgressView()
+                                    .controlSize(.mini)
+                                Text("Checking Homebrew for newer tool versions…")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer(minLength: 8)
+                        Button("Check for Updates") {
+                            model.checkForToolUpdates(showMainWindowBanner: false)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(!model.canCheckToolUpdates)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .background(
+                        (model.hasToolUpdates ? Color.accentColor : Color.primary).opacity(0.05),
+                        in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    )
                 }
 
                 // Tool rows
@@ -190,7 +232,7 @@ struct SettingsView: View {
                     #if DIRECT_EDITION
                     Button("Install Missing…") { confirmMutation = false }
                         .disabled(model.busy || model.tools.missingFormulae.isEmpty || model.tools.tools[.brew] == nil)
-                    Button("Update Tools…") { confirmMutation = true }
+                    Button(model.hasToolUpdates ? "Update Tools (\(model.availableToolUpdates.count))…" : "Update Tools…") { confirmMutation = true }
                         .buttonStyle(.borderedProminent)
                         .disabled(model.busy || model.tools.tools[.brew] == nil)
                     #endif
@@ -267,9 +309,61 @@ struct SettingsView: View {
         )
     }
 
+    private var toolUpdatesPill: some View {
+        let count = model.availableToolUpdates.count
+        let tint: Color
+        let label: String
+        let symbol: String
+        if model.checkingToolUpdates {
+            tint = .accentColor
+            label = "Checking…"
+            symbol = "arrow.triangle.2.circlepath"
+        } else if count > 0 {
+            tint = model.availableToolUpdates.contains(where: { $0.formula == "yt-dlp" }) ? .orange : .accentColor
+            label = count == 1 ? "1 update available" : "\(count) updates available"
+            symbol = "arrow.down.circle.fill"
+        } else if case .checked = model.toolUpdateCheckState {
+            tint = .green
+            label = "Up to date"
+            symbol = "checkmark.circle.fill"
+        } else if case .failed = model.toolUpdateCheckState {
+            tint = .orange
+            label = "Check failed"
+            symbol = "exclamationmark.triangle.fill"
+        } else {
+            tint = .secondary
+            label = model.tools.tools[.brew] == nil ? "Homebrew needed" : "Not checked"
+            symbol = "info.circle.fill"
+        }
+        return HStack(spacing: 6) {
+            if model.checkingToolUpdates {
+                ProgressView()
+                    .controlSize(.small)
+            } else {
+                Image(systemName: symbol)
+                    .foregroundStyle(tint)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Tool Updates")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                Text(label)
+                    .font(.caption.weight(.medium))
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(tint.opacity(0.25), lineWidth: 1)
+        )
+    }
+
     private func toolRow(_ name: ToolName) -> some View {
         let tool = model.tools.tools[name]
         let hasOverride = model.toolOverrides[name] != nil
+        let update = model.availableUpdate(for: name)
         return HStack(spacing: 10) {
             Image(systemName: tool != nil ? "checkmark.circle.fill" : "xmark.circle.fill")
                 .foregroundStyle(tool != nil ? .green : .red)
@@ -296,6 +390,15 @@ struct SettingsView: View {
                                 .padding(.vertical, 1)
                                 .background(Color.accentColor.opacity(0.12), in: Capsule())
                         }
+                        if let update {
+                            let badgeColor: Color = update.formula == "yt-dlp" ? .orange : .accentColor
+                            Text("Update \(update.availableVersion)")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(badgeColor)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 1)
+                                .background(badgeColor.opacity(0.14), in: Capsule())
+                        }
                     } else {
                         Text("Missing")
                             .font(.caption.weight(.medium))
@@ -307,6 +410,12 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.primary)
                         .lineLimit(1)
+                    if let update {
+                        Text("Newer version available: \(update.installedVersion) → \(update.availableVersion)")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(update.formula == "yt-dlp" ? .orange : Color.accentColor)
+                            .lineLimit(1)
+                    }
                     Text(tool.path.path)
                         .font(.caption2.monospaced())
                         .foregroundStyle(.secondary)

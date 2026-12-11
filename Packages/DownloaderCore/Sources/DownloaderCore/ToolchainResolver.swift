@@ -17,6 +17,37 @@ public struct ToolInfo: Codable, Sendable {
     public let homebrewOwned: Bool
     public let architecture: String
     public var homebrewPrefix: URL? = nil
+
+    public init(
+        name: ToolName,
+        path: URL,
+        resolvedPath: URL,
+        version: String,
+        homebrewOwned: Bool,
+        architecture: String,
+        homebrewPrefix: URL? = nil
+    ) {
+        self.name = name
+        self.path = path
+        self.resolvedPath = resolvedPath
+        self.version = version
+        self.homebrewOwned = homebrewOwned
+        self.architecture = architecture
+        self.homebrewPrefix = homebrewPrefix
+    }
+}
+
+public struct ToolUpdate: Codable, Sendable, Equatable, Identifiable {
+    public var id: String { formula }
+    public let formula: String
+    public let installedVersion: String
+    public let availableVersion: String
+
+    public init(formula: String, installedVersion: String, availableVersion: String) {
+        self.formula = formula
+        self.installedVersion = installedVersion
+        self.availableVersion = availableVersion
+    }
 }
 
 public struct ToolchainSnapshot: Codable, Sendable {
@@ -51,6 +82,19 @@ public struct ToolchainSnapshot: Codable, Sendable {
         if tools[.galleryDl] == nil { result.append("gallery-dl") }
         if tools[.deno] == nil { result.append("deno") }
         return result
+    }
+
+    public var managedHomebrewFormulae: [String] {
+        guard let brewPath = tools[.brew]?.path else { return [] }
+        let selectedPrefix = brewPath.deletingLastPathComponent().deletingLastPathComponent()
+        return Array(
+            Set(
+                tools.values
+                    .filter { $0.homebrewOwned && $0.homebrewPrefix == selectedPrefix }
+                    .map { $0.name == .ffprobe ? "ffmpeg" : $0.name.rawValue }
+                    .filter { $0 != "brew" }
+            )
+        ).sorted()
     }
 }
 
@@ -261,25 +305,75 @@ public actor HomebrewManager {
         return env
     }
 
+    public static func updateCheckEnvironment(for snapshot: ToolchainSnapshot) -> [String: String] {
+        var env = snapshot.environment
+        env["HOMEBREW_NO_AUTO_UPDATE"] = "1"
+        env["HOMEBREW_FORCE_API_AUTO_UPDATE"] = "1"
+        env["HOMEBREW_API_AUTO_UPDATE_SECS"] = "0"
+        env["HOMEBREW_NO_ENV_HINTS"] = "1"
+        env["NONINTERACTIVE"] = "1"
+        return env
+    }
+
+    public static func parseOutdated(_ data: Data) throws -> [ToolUpdate] {
+        // Homebrew may write status lines (e.g. "==> Downloading Homebrew API data") to stdout
+        // before emitting the JSON payload. Slice out the top-level JSON object safely.
+        guard let start = data.firstIndex(of: UInt8(ascii: "{")),
+              let end = data.lastIndex(of: UInt8(ascii: "}")),
+              start <= end else {
+            throw AppFailure.validation("Homebrew did not return outdated tool metadata.")
+        }
+        let slice = Data(data[start...end])
+        guard let root = try JSONSerialization.jsonObject(with: slice) as? [String: Any],
+              let formulae = root["formulae"] as? [[String: Any]] else {
+            throw AppFailure.validation("Invalid Homebrew outdated tool metadata.")
+        }
+        var updates: [ToolUpdate] = []
+        for entry in formulae {
+            if entry["pinned"] as? Bool == true { continue }
+            guard let name = entry["name"] as? String,
+                  let available = entry["current_version"] as? String,
+                  !name.isEmpty, !available.isEmpty else { continue }
+            let installedList = entry["installed_versions"] as? [String] ?? []
+            let installed = installedList.last ?? "installed"
+            updates.append(ToolUpdate(formula: name, installedVersion: installed, availableVersion: available))
+        }
+        return updates.sorted { lhs, rhs in
+            if lhs.formula == "yt-dlp" && rhs.formula != "yt-dlp" { return true }
+            if rhs.formula == "yt-dlp" && lhs.formula != "yt-dlp" { return false }
+            return lhs.formula < rhs.formula
+        }
+    }
+
+    public func checkOutdated(snapshot: ToolchainSnapshot) async throws -> [ToolUpdate] {
+        let brewPath = try snapshot.require(.brew)
+        let formulas = snapshot.managedHomebrewFormulae
+        guard !formulas.isEmpty else { return [] }
+        let result = try await runner.run(
+            .init(
+                brewPath,
+                ["outdated", "--formula", "--json=v2"] + formulas,
+                environment: Self.updateCheckEnvironment(for: snapshot),
+                timeout: 30,
+                outputLimit: 1024 * 1024
+            ),
+            output: nil
+        )
+        guard !result.truncated else { throw AppFailure.oversized }
+        // `brew outdated` exits 0 when everything is up to date and 1 when outdated formulae exist.
+        guard result.status == 0 || result.status == 1 else {
+            _ = try result.checked()
+            return []
+        }
+        return try Self.parseOutdated(result.stdout)
+    }
+
     public func mutate(snapshot: ToolchainSnapshot, update: Bool, engineIdle: Bool, output: ProcessOutput? = nil) async throws {
         guard !mutating, engineIdle else {
             throw AppFailure.process("Wait for inspections and queued jobs to finish before changing tools.")
         }
         let brewPath = try snapshot.require(.brew)
-        let selectedPrefix = brewPath.deletingLastPathComponent().deletingLastPathComponent()
-        let formulas: [String]
-        if update {
-            formulas = Array(
-                Set(
-                    snapshot.tools.values
-                        .filter { $0.homebrewOwned && $0.homebrewPrefix == selectedPrefix }
-                        .map { $0.name == .ffprobe ? "ffmpeg" : $0.name.rawValue }
-                        .filter { $0 != "brew" }
-                )
-            ).sorted()
-        } else {
-            formulas = snapshot.missingFormulae
-        }
+        let formulas = update ? snapshot.managedHomebrewFormulae : snapshot.missingFormulae
         guard !formulas.isEmpty else { return }
         mutating = true
         defer { mutating = false }

@@ -15,6 +15,7 @@ import DownloaderCore
                 }
         }
         .defaultSize(width: 740, height: 680)
+        .windowToolbarStyle(.unifiedCompact)
         .commands {
             CommandGroup(replacing: .newItem) {}
             CommandGroup(after: .pasteboard) {
