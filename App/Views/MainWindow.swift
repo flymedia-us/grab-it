@@ -19,20 +19,22 @@ struct MainWindow: View {
                             Text("View Output")
                         }
                         .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
                         .controlSize(.small)
                         .fixedSize()
                         Button("Cancel") {
                             model.cancelInstallation()
                         }
                         .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
                         .controlSize(.small)
                         .fixedSize()
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 9)
-                    .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .strokeBorder(Color.accentColor.opacity(0.22), lineWidth: 1)
                     )
                 } else if model.showsToolUpdateBanner {
@@ -74,8 +76,8 @@ struct MainWindow: View {
 
                 QueueView(model: model)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 16)
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
@@ -176,6 +178,7 @@ private struct ToolUpdateBanner: View {
             #if DIRECT_EDITION
             Button("Update Tools…", action: onUpdate)
                 .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
                 .controlSize(.regular)
                 .fixedSize()
                 .disabled(!canUpdate)
@@ -185,6 +188,7 @@ private struct ToolUpdateBanner: View {
                 Text("Tools Settings")
             }
             .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
             .controlSize(.regular)
             .fixedSize()
 
@@ -197,11 +201,11 @@ private struct ToolUpdateBanner: View {
             .help("Dismiss update notice")
             .accessibilityLabel("Dismiss tool update notice")
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .background(tint.opacity(0.09), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(tint.opacity(0.09), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(tint.opacity(0.24), lineWidth: 1)
         )
     }
@@ -248,11 +252,11 @@ private struct StatusBanner: View {
             .help("Dismiss message")
             .accessibilityLabel("Dismiss status message")
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(tint.opacity(0.24), lineWidth: 1)
         )
     }
