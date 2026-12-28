@@ -1,0 +1,55 @@
+name: Bug report
+description: Report a bug or unexpected behavior in Grab It
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please do **not** include private links, cookies, credentials, or personal file paths.
+        For security vulnerabilities, use **Security → Report a vulnerability** instead of a public issue.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the issue and what you expected to happen instead.
+      placeholder: "When pasting a public link and selecting Audio Only..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Provide minimal steps to reproduce the issue.
+      placeholder: |
+        1. Open Grab It
+        2. ...
+    validations:
+      required: true
+
+  - type: input
+    id: app_version
+    attributes:
+      label: Grab It version
+      description: Found in Grab It → About Grab It or Settings → General.
+      placeholder: "0.2.0"
+    validations:
+      required: true
+
+  - type: input
+    id: macos_version
+    attributes:
+      label: macOS version and architecture
+      description: e.g., macOS 15.4 (Apple silicon) or macOS 15.4 (Intel).
+      placeholder: "macOS 15.4 (Apple silicon)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Sanitized diagnostics (optional)
+      description: Paste the JSON from **Settings → Advanced → Export Diagnostics** (it contains only tool versions, capability flags, and queue counts — never URLs, titles, or paths).
+      render: json

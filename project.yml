@@ -14,7 +14,6 @@ settings:
     ARCHS: 'arm64 x86_64'
     CODE_SIGNING_ALLOWED: NO
     ENABLE_HARDENED_RUNTIME: YES
-    DEVELOPMENT_TEAM: BJZSH247Q9
     PRODUCT_BUNDLE_IDENTIFIER: us.flymedia.GrabIt
     MARKETING_VERSION: '0.2.0'
     CURRENT_PROJECT_VERSION: '2'
@@ -23,7 +22,10 @@ targets:
     type: application
     productName: Grab It
     platform: macOS
-    sources: [App]
+    sources:
+      - path: App
+      - path: LICENSE
+        buildPhase: resources
     dependencies:
       - package: DownloaderCore
     settings:
@@ -33,6 +35,8 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
         INFOPLIST_KEY_CFBundleDisplayName: Grab It
+        INFOPLIST_KEY_NSHumanReadableCopyright: 'Copyright © 2026 Fly Media LLC.'
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: '$(inherited) DIRECT_EDITION'
         ENABLE_APP_SANDBOX: NO
 schemes:

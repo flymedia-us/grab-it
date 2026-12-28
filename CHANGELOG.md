@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Tool Updates & Diagnostics:** Added Homebrew tool update checks in Settings and improved `yt-dlp` challenge error guidance.
+- **UI Polish:** Refined intake controls, window spacing, and destination folder control styling.
+- **Public Launch & Automated DMG Releases:** Aligned with Fly Media's release conventions (`DEVELOPER_ID_P12_*` and `APP_STORE_CONNECT_*` secrets), removed hardcoded signing identifiers from configs/scripts/docs, embedded `LICENSE` in `Grab It.app/Contents/Resources/LICENSE` and GitHub Releases for GPLv3 compliance, added styled drag-to-Applications DMG packaging (`packaging/dmg/`, `scripts/package-dmg.sh`), automated tag-triggered Releases (`.github/workflows/release.yml`), SHA-pinned CI with Intel macOS 15 compatibility tests, `.github/CODEOWNERS`, `CODE_OF_CONDUCT.md`, GitHub issue/PR templates, and grouped Dependabot updates.
+
 ## 0.2.0 — 2026-11-30
 
 - **App Icon:** Added a full macOS continuous-squircle app icon (`AppIcon.appiconset`).

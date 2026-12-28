@@ -1,10 +1,26 @@
-name: Grab It macOS fixtures
-on: [push, pull_request, workflow_dispatch]
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   local-fixtures:
+    name: macOS 15 (Apple silicon)
     runs-on: macos-15
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Install relevant fixture engines
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'
@@ -13,3 +29,32 @@ jobs:
         run: scripts/test.sh
       - name: Universal app build (no release signing in CI)
         run: scripts/build.sh Release
+      - name: Headless SwiftUI model and fixture checks
+        run: scripts/test-app-ui.sh .build/xcode Release --headless
+      - name: Package unsigned DMG (layout & bundling check only)
+        run: scripts/package-dmg.sh ".build/xcode/Build/Products/Release/Grab It.app" "dist/Grab-It-ci-unsigned.dmg"
+      - name: Upload unsigned DMG artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Grab-It-ci-unsigned-dmg
+          path: dist/Grab-It-ci-unsigned.dmg
+          if-no-files-found: error
+          retention-days: 7
+
+  compatibility:
+    name: macOS 15 (Intel)
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Verify runtime and toolchain
+        run: |
+          sw_vers
+          uname -m
+          xcodebuild -version
+      - name: Install relevant fixture engines
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: brew install yt-dlp ffmpeg gallery-dl deno
+      - name: Core tests on Intel macOS 15
+        run: scripts/test.sh

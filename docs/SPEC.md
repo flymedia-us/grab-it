@@ -2,6 +2,10 @@
 
 Version 1.0 · 6 October 2026 · Product name: Grab It.
 
+> **Historical note:** This document preserves the original October 2026 product specification and architecture brief. Two launch decisions were updated after it was written:
+> 1. **License:** The open-source repository is licensed under **GPLv3+** (not MIT); see [`LICENSE`](../LICENSE) and [`CONTRIBUTING.md`](../CONTRIBUTING.md).
+> 2. **Public media only:** Browser-cookie import and authenticated session handling were intentionally excluded from the shipped app; see [`docs/privacy-policy.md`](privacy-policy.md).
+
 This document is the build brief for a new repository. Implement the app from scratch. Use Downer as a behavioral and architectural reference, not as the starting codebase. The product owner wants a small personal tool that can later be released as open source, free on GitHub and ideally sold through the Mac App Store.
 
 ## 1. Product definition
@@ -412,7 +416,7 @@ Embedded command-line tools must obey sandbox inheritance. Keep intermediate fil
 For Developer ID distribution:
 
 1. Run security find-identity -v -p codesigning before release signing.
-2. Prefer Developer ID Application: Fly Media LLC (BJZSH247Q9), SHA-1 120D2200993750D65F7CC0BC117EDE47DEA94AEC, when available and appropriate.
+2. Use the organization's **Developer ID Application** certificate (passed via `SIGNING_IDENTITY` to `scripts/release-direct.sh`) when available and appropriate.
 3. Use an Apple Development identity only when development signing is specifically required. Mac App Store distribution uses its appropriate distribution identities/profiles rather than Developer ID.
 4. Enable the appropriate hardened-runtime configuration; sign nested artifacts intentionally before signing the containing app. Do not use blanket --deep signing as a release strategy.
 5. For public direct distribution, notarize and staple the artifact when App Store Connect credentials are available. Otherwise clearly report notarization as outstanding.

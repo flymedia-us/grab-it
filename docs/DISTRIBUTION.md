@@ -15,15 +15,32 @@ Grab It follows a dual-distribution model similar to Fly Media's [AppleTree](htt
 - **No bundled engines:** The GitHub edition intentionally bundles no Homebrew binaries, Python runtimes, `yt-dlp`, `gallery-dl`, `ffmpeg`, or `deno`. Users install and manage external tools locally via Homebrew (or point to custom tool paths in **Settings → Tools**).
 - **Updates:** Direct GitHub builds are downloaded manually (no Sparkle auto-updater or background update feed).
 
-### Signing and notarization (`scripts/release-direct.sh`)
+### Signing, notarization, and DMG packaging (`scripts/release-direct.sh` & `scripts/package-dmg.sh`)
 
-Run `scripts/release-direct.sh` from a clean, tested commit:
+Run `SIGNING_IDENTITY="Developer ID Application: ..." scripts/release-direct.sh` from a clean, tested commit:
 
-- Verifies the Fly Media LLC Developer ID Application identity (`BJZSH247Q9`, fingerprint `120D2200993750D65F7CC0BC117EDE47DEA94AEC`). Never substitute an Apple Development certificate or ad-hoc signature for a public release.
-- Builds the universal `Release` binary with automatic signing disabled, then signs explicitly with hardened runtime (`--options runtime`) and a secure timestamp.
-- Does not use blanket `--deep` signing (`--deep` is used only during `codesign --verify --deep --strict`). Any future nested runtime must be signed inside-out before signing the outer app bundle.
-- Set `NOTARY_PROFILE` to an authorized `notarytool` keychain profile to submit, staple, validate with `spctl --assess`, and rebuild the notarized ZIP + `SHA256SUMS`. Without `NOTARY_PROFILE`, the script flags notarization as outstanding.
-- Keep signing certificates, `.p8` keys, and keychain profiles out of source control and CI logs.
+- Requires `SIGNING_IDENTITY` to match a valid **Developer ID Application** certificate in the local keychain (by certificate name, SHA-1 fingerprint, or `auto` when exactly one Developer ID Application identity is installed). Never substitute an Apple Development certificate or ad-hoc signature for a public release.
+- Builds the universal `Release` binary with automatic signing disabled and embeds `LICENSE` inside `Grab It.app/Contents/Resources/LICENSE` (required by GPLv3 for binary distributions) before signing.
+- Signs `Grab It.app` explicitly with hardened runtime (`--options runtime`) and a secure timestamp, without blanket `--deep` signing (`--deep` is used only during `codesign --verify --deep --strict`). Any future nested runtime must be signed inside-out before signing the outer app bundle.
+- Supports notarization via the shared Fly Media App Store Connect API credentials (`APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_API_KEY` or `APP_STORE_CONNECT_API_KEY_PATH`), or a local `notarytool` keychain profile (`NOTARY_PROFILE`).
+- Staples the notarization ticket to `Grab It.app`, builds the styled retina drag-to-Applications disk image (`Grab-It-<version>-universal.dmg`) via `scripts/package-dmg.sh` and `packaging/dmg/`, signs/notarizes/staples the DMG, mounts the final DMG read-only to re-verify `codesign --verify --deep --strict`, `stapler validate`, and `spctl --assess` on the packaged `.app`, and writes `Grab-It-<version>-universal.dmg.sha256`.
+- Keep signing certificates, `.p12`/`.p8` keys, and keychain profiles out of source control and CI logs.
+
+### Automated GitHub Releases (`.github/workflows/release.yml`)
+
+Pushing a version tag (`v*.*.*`, e.g., `git tag v0.2.0 && git push origin v0.2.0`) runs the full CI suite (Apple silicon + Intel macOS 15), verifies that the tagged commit is on `origin/main` and matches `MARKETING_VERSION` in [`project.yml`](../project.yml), builds and notarizes the universal DMG, and publishes `Grab-It-<version>-universal.dmg`, `Grab-It-<version>-universal.dmg.sha256`, and `LICENSE` to GitHub Releases.
+
+Grab It follows the **shared Fly Media release convention** used by [AppleTree](https://github.com/flymedia-us/appletree) and Neutron. No signing identifiers or certificates are committed to the repository; configure these five repository (or organization) secrets in **Settings → Secrets and variables → Actions**:
+
+| Secret | Format |
+| --- | --- |
+| `DEVELOPER_ID_P12_BASE64` | Base64 of a Fly Media Developer ID Application `.p12` including its private key |
+| `DEVELOPER_ID_P12_PASSWORD` | The `.p12` export password |
+| `APP_STORE_CONNECT_KEY_ID` | App Store Connect team API key ID |
+| `APP_STORE_CONNECT_ISSUER_ID` | App Store Connect API issuer ID |
+| `APP_STORE_CONNECT_API_KEY` | Raw `.p8` text including its BEGIN/END lines (not base64) |
+
+A manual **Actions → Release → Run workflow** on `main` builds and uploads the DMG as a workflow artifact without publishing a Release (with an optional `allow_unsigned` dry-run flag for smoke-testing before uploading secrets).
 
 ---
 

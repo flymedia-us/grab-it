@@ -46,7 +46,7 @@ The updated public-only native interface inspected an owner-supplied mixed Insta
 
 ## Authorized public live cases
 
-The owner supplied **eight authorized public URLs** in `REAL_LINK_SAMPLES.txt` and explicitly excluded browser/cookie access. That local file is ignored by source control; no supplied account identity, post IDs, URLs or media are embedded in code, fixtures or documentation. Private evidence is retained outside the repository at `/tmp/md-public-samples-20261006`.
+The owner supplied **eight authorized public URLs** in `REAL_LINK_SAMPLES.txt` and explicitly excluded browser/cookie access. That local file is ignored by source control; no supplied account identity, post IDs, URLs, or media are embedded in code, fixtures, or documentation. Private test evidence is kept outside the repository.
 
 **Final Video corpus: 8/8 jobs completed, 17/17 selected files saved and validated** (`video-verified/results.json`, `jobs.json` and `video-verified.log`; 117.219 seconds). This uses the actual persistent QueueCoordinator, reinspection, acquisition, probing, conversion planning, full decode validation, destination finalization and checksum verification. Retained sources were independently probed:
 
@@ -73,6 +73,6 @@ An earlier separately authorized Instagram single-video test also passed **1080Ã
 
 Product: **Grab It**; release target: **GrabIt**; bundle identifier: `us.flymedia.GrabIt`. Universal **x86_64 + arm64**, minimum binary OS **15.0**. No external engines are bundled. Renamed public-only ZIP (`build/direct/Grab It.zip`) is approximately **1.2 MB**, app bundle approximately **4.3 MB**.
 
-`security find-identity -v -p codesigning` verified **Developer ID Application: Fly Media LLC (BJZSH247Q9)**, fingerprint **120D2200993750D65F7CC0BC117EDE47DEA94AEC**. The initial sandboxed identity check hid the keychain identities; the authorized host check found the correct identity. Explicit signing uses hardened runtime and secure timestamp. `codesign --verify --deep --strict` passed and designated requirements were satisfied. The renamed Grab It artifact was rebuilt and Developer ID signature-verified after the naming change. Final ZIP checksum is in `build/direct/SHA256SUMS`.
+`security find-identity -v -p codesigning` verified the **Developer ID Application: Fly Media LLC** signing identity on the release host. Explicit signing uses hardened runtime and secure timestamp. `codesign --verify --deep --strict` passed and designated requirements were satisfied. The renamed Grab It artifact was rebuilt and Developer ID signature-verified after the naming change. Final ZIP checksum is written to `build/direct/SHA256SUMS`.
 
 **Notarization/stapling outstanding:** no authorized notarytool keychain profile was supplied. No public GitHub artifact was uploaded. The signed build is for review; full v1 acceptance and App Store feasibility are not claimed. See `IMPLEMENTATION_STATUS.md` and `DISTRIBUTION.md` for the remaining gates.

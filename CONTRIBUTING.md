@@ -1,6 +1,6 @@
 # Contributing to Grab It
 
-Thanks for your interest in Grab It. Bug reports, clear reproductions, and pull requests are all welcome.
+Thanks for your interest in Grab It. Bug reports, clear reproductions, and pull requests are all welcome. All participation is governed by our [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
 
 ## Before you start
 

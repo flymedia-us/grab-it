@@ -8,7 +8,7 @@ A fast, native macOS downloader for public video, audio, and photo posts.
 
 Paste or drop a link and Grab It acquires the best available source, converts it into clean editing-ready files (or preserves original codecs), validates the output, and saves it straight to your chosen folder — no accounts, no cookies, no browser extensions.
 
-**[GitHub Releases](https://github.com/flymedia-us/grab-it/releases)** · **Mac App Store (Planned)** · **[GPLv3](LICENSE)**
+**[GitHub Releases](https://github.com/flymedia-us/grab-it/releases)** · **Mac App Store (Planned)** · **[GPLv3](LICENSE)** · [![CI](https://github.com/flymedia-us/grab-it/actions/workflows/ci.yml/badge.svg)](https://github.com/flymedia-us/grab-it/actions/workflows/ci.yml)
 
 Requires macOS 15 or later. Runs natively on Apple silicon and Intel.
 
@@ -16,7 +16,7 @@ Requires macOS 15 or later. Runs natively on Apple silicon and Intel.
 
 Grab It is designed around two distribution editions from one codebase:
 
-- **Open Source Edition (GitHub — Free):** This repository is the complete source code under the [GNU General Public License v3](LICENSE) or later. You can read it, modify it, build it yourself, or install direct builds from [GitHub Releases](https://github.com/flymedia-us/grab-it/releases) at no cost. The GitHub edition does not bundle third-party media engines and uses your local Homebrew tools (`yt-dlp`, `ffmpeg`, `gallery-dl`, and `deno`), which Grab It can detect, install, and update from **Settings → Tools**.
+- **Open Source Edition (GitHub — Free):** This repository is the complete source code under the [GNU General Public License v3](LICENSE) or later. You can read it, modify it, build it yourself, or download the signed macOS `.dmg` installer directly from [GitHub Releases](https://github.com/flymedia-us/grab-it/releases) at no cost (open the DMG and drag **Grab It** to **Applications**). The GitHub edition does not bundle third-party media engines and uses your local Homebrew tools (`yt-dlp`, `ffmpeg`, `gallery-dl`, and `deno`), which Grab It can detect, install, and update from **Settings → Tools**.
 - **All-in-One Edition (Mac App Store — Planned, Paid):** We plan to ship a paid, self-contained Mac App Store edition with everything bundled inside the app, zero external tool setup, and automatic updates through the App Store to support continued development. See [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) for the sandbox, dependency-licensing, and App Review gates required before Store launch.
 - **iPhone / iOS (Future):** We are also exploring bringing Grab It to iPhone in the future as a companion app with the same clean, privacy-first workflow.
 
@@ -87,7 +87,7 @@ Keep personal or test URLs out of source control and CI.
 
 ## Release builds & distribution
 
-See [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) for Developer ID signing, notarization (`scripts/release-direct.sh`), and the engineering, licensing, and App Review gates for the planned Mac App Store and future iPhone editions. CI builds unsigned verification artifacts only.
+See [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) for automated GitHub Release DMG builds (`.github/workflows/release.yml`), Developer ID signing and notarization (`scripts/release-direct.sh`), and the engineering, licensing, and App Review gates for the planned Mac App Store and future iPhone editions. Pull-request CI builds unsigned verification artifacts only.
 
 ## Project structure
 
@@ -96,7 +96,8 @@ App/                         macOS SwiftUI app target (AppModel, views, Assets.x
 Packages/DownloaderCore/     Swift 6 core package: process groups, extractors, planners,
                              transcoding, validation, atomic file finalization, persistent queue
 Tests/                       Offline SwiftUI model & fixture window checks
-scripts/                     Build, test, UI check, and signed direct-release scripts
+packaging/dmg/               Styled drag-to-Applications DMG background and dmgbuild layout
+scripts/                     Build, test, UI check, DMG packaging, and signed direct-release scripts
 docs/                        Specification, distribution gates, compatibility evidence, privacy
 ```
 
@@ -106,7 +107,7 @@ Grab It supports **public media only**. It has no login flow, no browser-cookie 
 
 ## Contributing
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md). Please open an issue before starting anything larger than a small fix.
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) and our [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md). Please open an issue before starting anything larger than a small fix.
 
 ## Support and security
 

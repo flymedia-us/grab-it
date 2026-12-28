@@ -15,6 +15,7 @@
 		5A48F349274D432A64C509C4 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAF2C166F02B195C3071A7C4 /* AppModel.swift */; };
 		7FBCB1EC2AB576606CAA12B9 /* QueueView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 205113FA7CE9E295ED8E2BED /* QueueView.swift */; };
 		936E8EF19CB5FA630335E68B /* MainWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BCED6B0D87E5E1BE737919B /* MainWindow.swift */; };
+		B1544ECD077F541925E7972C /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = A94F6735FF2815E71264FCA0 /* LICENSE */; };
 		BEDFB58246FC61483FDC94A0 /* IntakeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1218E4CC972B9B9E5EB0B363 /* IntakeView.swift */; };
 		E767F3070F6C3F9B95146974 /* MediaPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D32086EA2FC12BB082BDAAD /* MediaPreviewView.swift */; };
 		F563E6341BEAA5693FDE29D8 /* PlatformBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BB5956C6A1336ED4CDAF171 /* PlatformBadge.swift */; };
@@ -31,6 +32,7 @@
 		7BCED6B0D87E5E1BE737919B /* MainWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindow.swift; sourceTree = "<group>"; };
 		84973634B2329612F4A20711 /* Grab It.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Grab It.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		8B9DAF0A3D1C6BFCA872553A /* GrabItApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrabItApp.swift; sourceTree = "<group>"; };
+		A94F6735FF2815E71264FCA0 /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
 		AD1A4065AB5762061C4332E2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		DABA21A57420ED5ADFD89576 /* OutputModeSwitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutputModeSwitch.swift; sourceTree = "<group>"; };
 		E940133CEF1D2D56F2E56E42 /* DownloaderCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DownloaderCore; path = Packages/DownloaderCore; sourceTree = SOURCE_ROOT; };
@@ -63,6 +65,7 @@
 		2337DB2AF8C75531AB303C04 = {
 			isa = PBXGroup;
 			children = (
+				A94F6735FF2815E71264FCA0 /* LICENSE */,
 				16B21026FADDFEAE8249D08F /* App */,
 				ED397B526CA0979C5D9CB080 /* Packages */,
 				67E74A0481886A2955330BB6 /* Products */,
@@ -132,9 +135,6 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
-					756D9FA1E4B8958C511C2554 = {
-						DevelopmentTeam = BJZSH247Q9;
-					};
 				};
 			};
 			buildConfigurationList = 24DA6074D8D626A6C9148DA8 /* Build configuration list for PBXProject "GrabIt" */;
@@ -165,6 +165,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				2CB7DCBEE35395F9A3E8B497 /* Assets.xcassets in Resources */,
+				B1544ECD077F541925E7972C /* LICENSE in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -199,7 +200,9 @@
 				ENABLE_APP_SANDBOX = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Grab It";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Fly Media LLC.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -248,7 +251,6 @@
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 2;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = BJZSH247Q9;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -282,7 +284,9 @@
 				ENABLE_APP_SANDBOX = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Grab It";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Fly Media LLC.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -331,7 +335,6 @@
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 2;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = BJZSH247Q9;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
