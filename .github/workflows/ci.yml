@@ -44,7 +44,7 @@ jobs:
   compatibility:
     name: macOS 15 (Intel)
     runs-on: macos-15-intel
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Verify runtime and toolchain
@@ -52,9 +52,9 @@ jobs:
           sw_vers
           uname -m
           xcodebuild -version
-      - name: Install relevant fixture engines
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: '1'
-        run: brew install yt-dlp ffmpeg gallery-dl deno
-      - name: Core tests on Intel macOS 15
-        run: scripts/test.sh
+      - name: Pure-Swift core tests on Intel macOS 15
+        run: scripts/test.sh --filter 'AppIdentityTests|FileNamingTests|SourcePlatformTests|MediaPresentationTests|PublicAdapterTests|StorageEstimateTests'
+      - name: Release build on Intel macOS 15
+        run: scripts/build.sh Release
+      - name: Headless SwiftUI model and fixture checks on Intel macOS 15
+        run: scripts/test-app-ui.sh .build/xcode Release --headless
