@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 — 2026-12-28
+
+- **First Automated Signed & Notarized DMG Release:** Published `Grab-It-0.2.1-universal.dmg` via GitHub Actions and removed the unreliable hosted `macos-15-intel` runner job from CI (CI continues to compile and package the universal `arm64` + `x86_64` app on `macos-15`).
+
 ## 0.2.0 — 2026-12-28
 
 - **App Icon:** Added a full macOS continuous-squircle app icon (`AppIcon.appiconset`).

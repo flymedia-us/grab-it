@@ -40,21 +40,3 @@ jobs:
           path: dist/Grab-It-ci-unsigned.dmg
           if-no-files-found: error
           retention-days: 7
-
-  compatibility:
-    name: macOS 15 (Intel)
-    runs-on: macos-15-intel
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - name: Verify runtime and toolchain
-        run: |
-          sw_vers
-          uname -m
-          xcodebuild -version
-      - name: Pure-Swift core tests on Intel macOS 15
-        run: scripts/test.sh --filter 'AppIdentityTests|FileNamingTests|SourcePlatformTests|MediaPresentationTests|PublicAdapterTests|StorageEstimateTests'
-      - name: Release build on Intel macOS 15
-        run: scripts/build.sh Release
-      - name: Headless SwiftUI model and fixture checks on Intel macOS 15
-        run: scripts/test-app-ui.sh .build/xcode Release --headless

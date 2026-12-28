@@ -28,7 +28,7 @@ Run `SIGNING_IDENTITY="Developer ID Application: ..." scripts/release-direct.sh`
 
 ### Automated GitHub Releases (`.github/workflows/release.yml`)
 
-Pushing a version tag (`v*.*.*`, e.g., `git tag v0.2.0 && git push origin v0.2.0`) runs the full CI suite (Apple silicon + Intel macOS 15), verifies that the tagged commit is on `origin/main` and matches `MARKETING_VERSION` in [`project.yml`](../project.yml), builds and notarizes the universal DMG, and publishes `Grab-It-<version>-universal.dmg`, `Grab-It-<version>-universal.dmg.sha256`, and `LICENSE` to GitHub Releases.
+Pushing a version tag (`v*.*.*`, e.g., `git tag v0.2.1 && git push origin v0.2.1`) runs the full CI suite (tests, universal `arm64` + `x86_64` build, headless UI checks, and DMG layout verification), verifies that the tagged commit is on `origin/main` and matches `MARKETING_VERSION` in [`project.yml`](../project.yml), builds and notarizes the universal DMG, and publishes `Grab-It-<version>-universal.dmg`, `Grab-It-<version>-universal.dmg.sha256`, and `LICENSE` to GitHub Releases.
 
 Grab It follows the **shared Fly Media release convention** used by [AppleTree](https://github.com/flymedia-us/appletree) and Neutron. No signing identifiers or certificates are committed to the repository; configure these five repository (or organization) secrets in **Settings → Secrets and variables → Actions**:
 
